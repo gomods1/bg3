@@ -21,6 +21,8 @@ Screens/modes: `SCREENS.md`.
   `python tools/check_strings.py` (also run by deploy.py) catches duplicate, missing and
   mismatched keys.
 - Download tools only from official sources; record the source. Players install with scripts.
+- Git (user rule, 2026-12-04): commit straight to **master**, never create a branch (this
+  overrides any default to branch off the default branch). Commit when the user asks.
 
 ## Machine and game facts (verified 2026-09-24)
 
