@@ -5,6 +5,7 @@
 local Vm = Ext.Require("Game/Vm.lua")
 local Channels = Ext.Require("Net/Channels.lua")
 local Text = Ext.Require("Core/Text.lua")
+local Loca = Ext.Require("Game/Loca.lua")
 
 local Items = {}
 
@@ -16,6 +17,7 @@ function Items.Read(item)
     return {
         name = Vm.Text(item, "Name") or "?",
         description = Vm.Text(item, "Description"),
+        descriptionRaw = Loca.Get(Vm.Get(item, "Description")), -- with its <LSTag> links (Game/Glossary)
         count = Vm.Get(item, "Count") or 1,
         value = Vm.Get(item, "Gold"),
         weight = Vm.Get(Vm.Get(Vm.Get(item, "Stats"), "Weight"), "Value"),
@@ -42,7 +44,7 @@ function Items.Fetch(uuids, onDone)
         if onDone then onDone() end
         return
     end
-    Channels.ItemInfo:RequestToServer({ uuids = uuids }, function(reply)
+    Channels.Ask("ItemInfo", Channels.ItemInfo, { uuids = uuids }, function(reply)
         for u, info in pairs(reply or {}) do
             if info.description then info.description = Text.Clean(info.description) end
             worldInfo[u] = info

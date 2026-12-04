@@ -5,6 +5,7 @@ local Queries = Ext.Require("Server/Queries.lua")
 local Places = Ext.Require("Server/Places.lua")
 local Signposts = Ext.Require("Server/Signposts.lua")
 local Marks = Ext.Require("Server/Marks.lua")
+local Scenes = Ext.Require("Server/Scenes.lua")
 
 BG3Access = BG3Access or {}
 BG3Access.Debug = true -- the release build script sets this to false
@@ -17,6 +18,8 @@ Signposts.Register()
 Signposts.Start()
 Marks.Register()
 Marks.Start()
+Scenes.Start()
+Ext.Require("Server/Discoveries.lua").Start()
 
 if BG3Access.Debug then
     Ext.Require("Dev/DevChannel.lua").Start("server")

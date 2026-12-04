@@ -4,8 +4,237 @@ Read this first, then `PLAYTEST.md` (what was exercised with which character and
 not, and which assumptions may break elsewhere) and `KEYS.md` (every shortcut, mod and game,
 confirmed or not).
 
-**Next session starts with "Next session: start here (written 2026-09-26, end of session 9)"
-in the Session 9 section.**
+**Session 10 (visual descriptions) is the newest; the gameplay thread still continues from "Next
+session: start here (written 2026-09-26, end of session 9)" in the Session 9 section.**
+
+## 2026-12-04 (night): pickpocketing, world menus checked, crimes heard for real
+
+Played in the user's game (QuickSave_103 copied untouched to `saves/105_user_goblin_camp_quicksave`;
+the tests then quick-saved 104 and 105 into that playthrough, backed up as saves 106-107 — the
+user's own Continue now loads the test state unless they load QuickSave_103). Walked from the
+Sunlit Wetlands to Grat the Trader by the markers list.
+- **Pickpocket screen (audit item 1, done, verified):** Screens/Pickpocket + Game/Pickpocket.
+  "Pickpocket: Sharp-Eye Raagg", the items; Enter: "70 percent chance, difficulty 7, Dexterity
+  plus 1. Enter again to steal it. If the check fails, you are noticed."; Enter: "Rolled 12
+  against 7: success, Gold stolen" (save 107). A failed try closed the window; the game's log
+  and the crime line said the rest (save 106). Facts in CLAUDE.md "Pickpocketing and world menus".
+- **World menu on the wrong character (bug, fixed, verified):** a right click checked on Sharp-Eye
+  Aggy opened Tav's menu (Tav had walked under the cursor). ContextMenu.OpenWorld reads the
+  menu's target and retries once; Nearby's actions and UseFirst use it.
+- World menu entries now say "a crime" (IsLegal false) and why Pickpocket is greyed ("only while
+  hidden and right next to them").
+- "Hiding, nobody sees you" when sneaking starts unseen (the game's log said nothing then).
+- **Crime and confront lines heard from real events** (goblin camp: hiding in view is a crime):
+  each witness registers its own crime id, so a line came twice: now gathered (10 s).
+- Buried chest point 3 (below) turned out done already: "Looking for <name>" before the turns,
+  "Still going to <name>" on a repeated Enter.
+Next: the rest of the audit list (concentration and hit-chance reasons; party states). Pickpocket
+risks left: valuable items (CanSteal false), noticed while the window is open. For a blind player,
+finding a spot no one watches was the hard part (I used a dev probe on facing): a "who is facing
+here" readout before hiding would help (Watchers says who sees you only once you hide).
+
+## 2026-12-04: crash under SE v33, fixed by moving UI code to the UI thread (not yet played)
+
+The user's 2026-12-03 sessions ran SE **v33**, not v32 (the log said "SE API v33: UNTESTED"). Two
+of the three sessions ended without SE's shutdown line. The third left a minidump: our Tick read a
+Noesis element the UI thread had just freed (details in CLAUDE.md, Script Extender facts). New
+module Core/Threads: pollers, Timer, realtime waits, net replies, global key actions and the dev
+channel now run inside `Ext.UI.Defer`, and net sends go back to the game thread. Offline tests pass
+(threads_test.lua covers the deferred path) and the build is deployed. **Not yet verified in game.**
+Next: play with the HUD, mod menu, lists, Travel and combat. Watch for anything that stopped
+reacting (pollers silent would mean the Defer queue stalled) and for the SE warning, which should
+now come only from router keys. Then move the router keys too: claim the key synchronously from Lua
+state, run the handler deferred, and re-inject a declined key.
+
+## 2026-12-04 (evening): audit of what only sighted players get, and fixes
+
+User rule (2026-12-04): the game will be played blind, so everything visual must be announced,
+"be super thorough". Three read-only audits ran: game widgets vs the mod, story signals in all 21
+Osiris logs, and the user's real sessions of 2026-12-03.
+
+**Key finding from the user's sessions:** both real sessions ended in an unintended fight at the
+goblin camp's outer checkpoint. In S1 Tav picked up a goblin guard ("Assault_Zero_Damage") and
+threw it at a worg; in S2 Gale's main-hand attack hit Worg_001 ("Assault_Monster"). The checkpoint
+turned hostile. A sighted player sees the attack cursor on a neutral creature first.
+
+Built today (offline tests 81 pass; in-game checks noted):
+- **Crime guard** (Combat/Targeting.CrimeGuard): any action but a pure heal on a living character
+  outside the party who is not an enemy (combatant relation or server relation) needs a second
+  Enter after "X is not hostile: attacking is a crime and starts a fight". This covers throws,
+  including picking a creature up to throw it. Travel.Interact (Nearby's Enter) refuses the click
+  when the hover on a character previews an attack (UIData.ActiveSlot set out of combat):
+  "reason_would_attack". **Not yet tried on a real neutral.**
+- **Story cues** (Server/Discoveries -> Exploration/Discoveries, channel Found):
+  - hidden finds from both roll names (`GLO_CONST_HiddenItemCheck`, `GLO_HiddenItemCheck`), with
+    traps named as traps;
+  - `EntityEvent "StoryReveal"` ("Something hidden is revealed: ...");
+  - ambushers revealed (`PROC_RequestRevealAmbush`, gathered: "Gale spots a hidden ambush: ...");
+  - crimes (`CrimeIsRegistered`, real crime families only);
+  - a guard coming over (`OnCrimeInvestigatorSwitchedState` -> Confronting).
+
+  Listeners register without errors. Wording verified by simulated messages; **no real event
+  heard yet.**
+- **Downed and death saves** (Combat/Vitals): party VMs' DownedInfo { Active, RollSuccesses,
+  RollFailures } (readable, verified). Says "X is down", each save tally, "X is back up".
+- **Surprise** (Combat/Tracker): 1.2 s after combat starts, SURPRISED combatants per side.
+- **Ambient subtitles** (Exploration/Subtitles): OverheadInfo's gui::DCOverheads CurrentSpeaker /
+  CurrentSubtitle (DC verified, empty between lines), shared Core/SaidLines with the narrator's
+  barks (one speaks it). Cost ~1 ms per 200 ms poll.
+- **Characters coming into view** (Exploration/Arrivals): living, visible (on stage, not invisible
+  or sneaking), named characters outside the party within 20 m, new or back after 2 min, grouped
+  ("In view: 2 Goblin, Worg, 14 meters, ahead left"). Quiet in combat and dialogue; baseline after
+  loads; config notices.arrivals. The 10 characters near the test spot have no name (critters?)
+  and are skipped. **Not heard with real arrivals yet.**
+- **Passive roll banner in dialogue**: the outcome word ("Succeeded" / "Save Failed", the game's
+  handles) before the text.
+- **TutorialPopup** (Screens/TutorialPopup): its bound title, description and shortcut, then the
+  buttons as the generic reader finds them. **Not seen in game yet.**
+- Covered already (checked): approval changes are a banner with Message.Text ("X approves"),
+  read by Notices; quest, area, level-up, waypoint banners; barks in the log; turn order; game
+  over (MessageBox).
+- Engine fixes found while testing: the dev channel ran `Ext.Debug.Reset()` inside a deferred UI
+  callback and the game vanished without a report: resets now run on the game thread. Router keys
+  are deferred now (Keys.Claims; a declined key is re-injected), verified on the main menu, the
+  mod menu and the character panel (I closes it through re-injection).
+
+**Verified in game the same evening** (Nov 30 quicksave "QuickSave_103", Sunlit Wetlands ->
+Goblin Camp by the mod's map markers list; "Goblin Camp" itself: no way found, "Raid the Emerald
+Grove" walked to 25 m of it):
+- Arrivals: "In view: Goblin Warrior, Goblin Sharp-Eye, 18 meters, ahead right, 5 up", "In view:
+  Sentinel Olak, Klaw, Warrior Puce, 18 meters, left", then Bao'ek'nuk... in the camp; no flood.
+- "New place on the map: Goblin Camp" (PROC_CheckSetRegionMarker) on arrival.
+- Crime guard: main-hand attack on Sharp-Eye Mirg (neutral) -> "Sharp-Eye Mirg is not hostile:
+  attacking is a crime and starts a fight. Enter again to do it anyway."; Escape: nothing armed,
+  no fight.
+- **Aim-first previews in Targeting** (Game/Aim, config combat.aimPreview): every target's
+  preview comes through the hover override ~0.35 s after its name ("65 percent to hit, 4 to 15
+  damage"), then the override is cleared and the real hover goes on (needed for the confirm). An
+  off-screen Bao'ek'nuk 19 m away got "60 percent to hit" this way (before: camera moves, 4+ s).
+  Enter while the override is on clears it first (AIM_CLEAR_MS) and retries; Close clears it.
+  Confirm with the override (a click acting on the aimed target) is still untested.
+- Volo's song (goblin camp) came once per line through the shared SaidLines (5-minute window).
+- Not seen yet: hidden finds of traps, StoryReveal, ambushes, crimes, confrontations, spotted,
+  downed, surprise, subtitles not in the log, TutorialPopup.
+
+**Still open from the audits (in order):**
+1. ~~Pickpocket screen~~ done 2026-12-04 (night), see above.
+2. Concentration and casting on targets (TargetInfo: ConcentrationSpell, UIData.CastInfo), the
+   reasons behind a hit chance (HitChanceDesc.Modifiers/Advantages/Disadvantages names).
+3. Party states: InAutomatedDialogueCount ("Gale is in a conversation you can listen to",
+   ListenToDialog), summons (Followers), IsReceivingReward.
+4. Floating texts (EntityOverheads.Messages: "Immune", "Resisted"...) when not in the log.
+5. Cursor information said by itself: surface or cloud under the cursor, encumbrance warning.
+6. Being noticed while not sneaking: `PROC_InternSpotPlayers_Spotted_Delayed(npc, group, player)`
+   (an NPC has seen you and is coming); `GAMEPLAY_Stealth` roll result 0.
+7. Map places revealed (`PROC_CheckSetRegionMarker`), waypoints unlocked (`PROC_UnlockWaypoint`),
+   characters appearing/leaving out of sight (`PROC_AppearOutOfSightTo`,
+   `PROC_DisappearOutOfSight`), doors unlocked or destroyed.
+8. Panels left to Generic: CompanionsPanel (camp roster), Withers' respec, JournalInspiration,
+   LearnSpells, Combine, SplitItem, TadpolePowersTree, Henchmen.
+9. Side tutorials may repeat after the mod's own context menus (`ShowTutorial(Context_Menu__items_)`
+   25-34 times a session): check that Notices does not speak them again each time.
+
+## 2026-12-04 (later): ideas taken from another BG3 accessibility mod, and buried treasure
+
+The other mod is blindadventurer's BG3Access (MIT); a read-only copy was in Downloads. Built
+today; checks were done in game at the Sunlit Wetlands save (Tav, Gale, Shadowheart by the
+buried mound):
+- **Buried treasure (fixed, verified):** the buried chest carries the `OffStage` component
+  (server `Osi.IsOnStage` 0). Off-stage things are never listed any more: Nearby, Farther,
+  WorldItems and the sonar. 72 of the 94 inventory owners loaded there were off stage, so the
+  lists may also have shown other things that were not in the world. A thing with an off-stage
+  container under it (Interactables.BuriedUnder) reads "Dirt Mound, buried treasure: dig it up
+  with a shovel" (verified).
+- **Hidden finds are spoken (Server/Discoveries -> Exploration/Discoveries):** Osiris
+  `RollResult("GLO_CONST_HiddenItemCheck", roller, object, 1)` gives "Gale found something
+  buried: Dirt Mound, 16 meters, right, 4 up. Dig it up with a shovel..." Verified by calling
+  OnFound with the real mound. **Not yet heard from a real roll.**
+- **Ready checks:** removed again the same evening. ReadyCheckGlobal is a built-in call SE cannot
+  hook, and the question is a message box that the MessageBox handler already reads.
+- **Harm out of combat (Exploration/Harm):** party HP polled every 250 ms (0.07 ms a call),
+  gathered for 0.5 s. A mod walk is stopped and the line interrupts: "Walk stopped. Tav: minus
+  7, 5 of 12 hit points." Offline tests only: **no harm taken in game yet.**
+- **Glossary (Game/Glossary, tools/glossary_index.py -> Game/GlossaryIndex.lua, 63 terms):**
+  Ctrl+D on spells and items adds the cards of the rule terms their description links
+  ("Advantage: ..."). Offline tests only. Typed tags (spells, statuses) are not explained yet.
+- **Sound (Native/bridge/src/sound.rs, Core/Sound, assets/sounds):** a cpal mixer in the bridge
+  (verified: starts at 48000 Hz stereo F32). The mod menu command "Sound map of nearby things"
+  (Exploration/Sonar) plays one cue per nearby thing, nearest first: pan = left/right in the
+  camera frame, loudness = distance, pitch = height. It ran with 19 things and no errors. **Not
+  heard by a person yet**: the user must say whether the cues, gaps and loudness work. Not
+  done yet: wall tones, route-result cues, continuous beacons.
+- **Aim without the mouse (Game/Aim, experimental, dev channel only):** verified that the
+  PickingHelper override makes the game hover Gale (its hover card showed) with the pointer
+  elsewhere. Next: wire it into Targeting for previews of off-screen targets, and test whether a
+  click acts on the aimed target.
+- **Not done:** room segmentation (their a11y-world-rooms.lua, a zlib port, pure Lua; it needs
+  a sampled AI grid and tuning in game) and the quest helper (offline quest/trigger indexes,
+  spoiler rules). Both are worth doing; both are large.
+
+**Buried chests: was an open bug (user, 2026-12-04), all three points are fixed (point 3 was
+found done on 2026-12-04 night).** Sunlit Wetlands, 2026-12-03: Nearby listed
+"Wooden Chest, 2 meters" as an ordinary container. It was buried under a Dirt Mound
+(`S_FOR_BuriedMound_03_09910e93-…`). The game's hidden-item roll was "GLO_CONST_HiddenItemCheck":
+Tav failed, Gale passed ("That might be worth a look"). The mod never said the chest was buried.
+Enter walked there, and then every click hit the mound ("reason_on_object (Dirt Mound)"). Later
+tries, 2-4 m away, kept aiming at the underground chest with **no speech at all**: the player
+pressed again, which restarted the attempt, and gave up. To do:
+1. In game, find what marks a buried item. Candidates: the chest below the walkable height
+   (Paths heights) with a mound above it, the mound's stats/tags, the story's `BuriedMound` DBs.
+2. List it as "<chest>, buried under <mound>: dig with a shovel". Enter goes to the mound and opens
+   its actions menu ("Use" digs when the party has a shovel).
+3. A target that is close but cannot be aimed at must say why, and a repeated Enter must not
+   silently restart the attempt.
+Also say the hidden-item roll itself ("Gale noticed something", with what and where when known):
+today only the Survival check line and the companion's remark are spoken.
+
+## Session 10 (2026-11-30): visual descriptions (outside the roadmap, user request)
+
+The game updated to 4.1.1.7631656 (Patch8_HotFix10); SE v32 still loads (gate: "untested").
+Built and verified (details: CLAUDE.md "Visual descriptions", PLAYTEST.md rows):
+- Describe/ (Data, Describer, Scenes, Video), Server/Scenes, the "Escenas" review buffer, mod
+  menu commands describeAgain / describe, config `describe.*`.
+- Loading screen paintings: 16 described (es/en), verified in game. Gazette (63) and illithid
+  brain pictures described in images.json; **their screens are not hooked yet** (Book widget
+  `IllustrationNames`, TadpolePowersTree).
+- Scene descriptions: **all 4,090 cinematic dialogs written** (Message Batches, 3 batches, 4,264
+  requests, 0 errored; es + en; 21,143 described nodes, 5,770 timed tracks). Checker
+  `python tools/scenes/check_descriptions.py`: 0 errors, ~1,160 fit warnings (beats longer than
+  their gap at a conservative 15 characters/s). Heard in game with the final data: Gale's opening
+  in the chapel ruins; the brine pool scene on the nautiloid (pilot data).
+- An ordinary book reads as before after the gazette hook ("Nota rancia").
+- Films: both tracks heard in time in the game (Part1 18 entries, Part2 48); Escape stops them;
+  the second film is recognised after character creation (bug found and fixed in the game).
+- Illithid powers brain (B) described with how many areas are infected: verified.
+- A story cinematic triggered by play (the nautiloid's brine pool): opening line and timed beats
+  on time. Descriptions written for the first 13 nautiloid scenes (~$0.54). Book pictures (gazette) hooked, act 3 only: untested.
+- Save 104_nautiloid_start_descriptions: a new game right after the second film.
+- Describe this place (Ctrl+L, Exploration/DescribePlace): every named world item around
+  (IsItem, not in an inventory, never a trap) grouped by kind from its stats id, lights,
+  indoors/outdoors by rays upward, people, bodies, surfaces, ground, ways out. Verified indoors
+  and outdoors. Nearby compared with the full item search: it misses only scenery with no use
+  (benches, breakable tables), so Nearby was left as it is.
+- Translations of the descriptions into 13 languages: Message Batch submitted
+  (tools/scenes/translate_descriptions.py; names as {{n<k>}} tokens, Descriptions/names.json).
+- Translations collected: 13 languages (es-419 fr de it pl ru uk tr pt-BR zh-Hans zh-Hant ja ko),
+  0 strings missing; names filled from the game's text at runtime (verified: "Gale te tend la
+  main.", "Galeがあなたに手を差し出す。"; a wrong name pick, Gale -> "Vendaval" the wind, was
+  found in game and fixed in names.json: `translate_descriptions.py names`).
+- Code review (subagent, read-only) then fixes, each checked offline and in the game:
+  Router tells the handlers under the mod menu when a screen replaces the stack (menu + F5:
+  no errors); Inventory.Use checks the item's uuid, not only its old index (note read from the
+  pack); item kinds moved to the pure Exploration/PlaceKinds with tests on real stats ids (found
+  a potion shelf read as a potion, a wine pitcher as tableware: fixed); engine reads of today's
+  code moved into Game/ (Interactables.WorldItems, Paths.Shelter/SurfacesAround,
+  Entities.CharactersNear shared with Where am I, Player.ActiveTadpolePowers); missing singular
+  forms in pl/ru/uk/tr. Outputs of Ctrl+L, Where am I and the brain unchanged in the game.
+  **Left for game-tested sessions** (they touch verified behaviour across many modules): Place's
+  PREVIEW_SETTLE_MS on WaitForRealtime (fires at ~465 ms, Targeting's at 350); the 5 copies of
+  "find a top-level widget" (Ui.TopWidget); the raw mouse messages in 8 places (Bridge.MouseMove/
+  Click); Hud ReadAll vs status (story timers missing on Ctrl+R); ~30 WaitForRealtime waits
+  (233 ms steps); Server/Scenes' own throttle vs Poll; Travel.follow (330 lines).
+Next: hear a translated scene in another game language; the open gameplay items of session 9 (13 languages fall back to
+English now); hook the gazette and tadpole pictures; hear a film track and a silent cinematic.
 
 ## Session 9 (2026-09-26): open items, then the teahouse
 

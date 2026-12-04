@@ -7,7 +7,7 @@ controller variant); more XAML in Gustav (19), GustavX (10), Patch8_HotFix9 (53)
 | Screen | Widget / file | Entry signal (verified) | Game keys | Mod handling | Status |
 |---|---|---|---|---|---|
 | Larian launcher | CefSharp web view | skipped (`--skip-launcher`, SE `DisableLauncher`) | | | n/a |
-| Loading screen | `root` (ls.LoadingScreen) | front widget | | "Loading" | announced |
+| Loading screen | `root` (ls.LoadingScreen) | front widget | | "Loading", the painting described (Describe), the tips | announced |
 | EULA | `Eula` / Eula.xaml | front widget | none | generic list; Accept by verified click | navigable |
 | Explicit content | `SensitiveSettings` | front widget | none | option row (Left/Right), Continue click | navigable |
 | Gamma | `GammaCalibration` | front widget | none | generic; Accept click | navigable |
@@ -19,9 +19,10 @@ controller variant); more XAML in Gustav (19), GustavX (10), Patch8_HotFix9 (53)
 | Character creation | `CharacterCreation` (gui::DCCharacterCreation) | front widget (HUD hidden by the state machine) | CC Accept = Space | sections + sub-lists driven by the VM (choices, abilities, bonuses, skills, summary, random, finish) | navigable (gameplay part) |
 | Tutorials prompt | `Dialog_box` (ls.DCMessageBox) with check box | front widget | | message box + check box | navigable |
 | Saving | `Saving` | front widget | | "Saving" | announced |
-| Videos (intro, cinematics) | no visible widget | router: nothing visible | Escape skips | "Video. Escape skips it." | announced |
+| Videos (intro, cinematics) | no visible widget | router: nothing visible | Escape skips | "Video. Escape skips it.", then the film's timed description track (Describe/Video) | announced, described |
 | In game, HUD only | HUD widgets (Minimap, HotBar, ...) | router: only HUD visible | all game keys | silent, no key claims | n/a (play modes todo) |
 | Loot / container | `ContainerWidget` (gui::DCContainerInventory) | front widget | Escape closes, Space takes all | container name, items (Ctrl+D description), Take all | navigable |
+| Pickpocket | `Pickpocket` (ContainerContext PickPocket) | front widget, after the world menu's Pickpocket while hidden | Escape closes | target, items; Enter: Sleight of Hand chance, DC, modifiers; Enter again: steal and the roll's outcome; Close | navigable (verified 2026-12-04) |
 | Tutorial popup | `ModalTutorial` (Tutorial.xaml, gui::DCTutorial) | front widget | Escape finishes | title + text on open, Continue/Finish | navigable |
 | Mod menu (mod screen) | anywhere, Ctrl+M | mod key | | commands available now; opens over the current handler and gives it back | navigable |
 | Nearby (mod screen) | over the HUD, from the menu | mod menu | | highlight list + doors, Enter = travel and use | navigable |

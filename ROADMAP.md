@@ -41,6 +41,16 @@ Tick only what was verified in the running game. Status detail lives in `STATUS.
   the hotbar's "cannot act" line, the banner, side tutorials; the hotbar's "No se puede
   controlar: ..." is also said when it appears
 - [ ] Other notifications; inspiration reroll with a point (offered only then)
+- [x] Visual descriptions (Describe/, 2026-11-30): loading screen paintings (16, verified), the
+  scene describer (server node tracking -> client, verified on Gale), the intro films' timed tracks
+  (both heard in time, Escape stops them), the illithid brain (verified); gazette pictures hooked
+  into the book reader (act 3: untested)
+- [x] Scene descriptions for every cinematic dialogue (2026-11-30, Message Batches, es + en):
+  4,090 dialogues, 21,143 described nodes, 2,316 openings, 5,770 timed tracks;
+  tools/scenes/check_descriptions.py: 0 errors (every key a node of its dialog)
+- [x] The descriptions in the other 13 languages (2026-11-30; character names as tokens filled
+  from the game's own text at runtime; read in game in French and Japanese)
+- [x] Describe this place (Ctrl+L, mod menu): verified indoors and outdoors
 
 ## M2 Menus
 - [x] First-run: EULA, explicit content, gamma, splash (readable + operable by keyboard)

@@ -2,6 +2,7 @@
 -- HP and distance, "now" for those whose turn it is. Read-only (template_rpg rule 7): targeting
 -- is a separate, explicit feature.
 local Combat = Ext.Require("Game/Combat.lua")
+local Details = Ext.Require("Exploration/Details.lua")
 local Words = Ext.Require("Combat/Words.lua")
 local Speech = Ext.Require("Core/Speech.lua")
 local Strings = Ext.Require("Core/Strings.lua")
@@ -24,6 +25,7 @@ function TurnOrder:Build()
         local uuid = c.uuid
         out[#out + 1] = Controls.Item({
             kind = "text",
+            detailsAsync = function(done) Details.Get({ uuid = uuid }, done) end,
             describe = function()
                 -- Re-read: HP and turns change while the list is open.
                 for _, now in ipairs(Combat.Combatants()) do

@@ -62,6 +62,9 @@ def deploy_native():
     copy(os.path.join(rel, "version.dll"), os.path.join(BIN, "version.dll"))
     copy(os.path.join(rel, "BG3AccessBridge.dll"), os.path.join(BIN, "BG3Access", "BG3AccessBridge.dll"))
     copy(os.path.join(PRISM, "dynamic", "release", "bin", "prism.dll"), os.path.join(BIN, "BG3Access", "prism.dll"))
+    # Sound cues (assets/sounds, zlib: see its LICENSE-wotr.txt), read by the bridge's mixer.
+    shutil.copytree(os.path.join(REPO, "assets", "sounds"), os.path.join(BIN, "BG3Access", "sounds"), dirs_exist_ok=True)
+    print("  assets/sounds -> bin/BG3Access/sounds")
     lic = os.path.join(BIN, "BG3Access", "prism-LICENSES")
     if os.path.exists(os.path.join(PRISM, "LICENSES")) and not os.path.exists(lic):
         shutil.copytree(os.path.join(PRISM, "LICENSES"), lic)
@@ -121,6 +124,12 @@ def sync_loose():
         shutil.rmtree(dst)
     # Scripts only: a second meta.lsx next to the .pak's makes the game skip the module.
     shutil.copytree(os.path.join(REPO, "Mod", "Mods", "BG3Access", "ScriptExtender"), os.path.join(dst, "ScriptExtender"))
+    # The descriptions (Describe/Data reads Mods/BG3Access/Descriptions/... through the game's
+    # file system): loose copies let new descriptions load without restarting (hypothesis that
+    # loose files override the .pak's, as for the scripts).
+    desc = os.path.join(REPO, "Mod", "Mods", "BG3Access", "Descriptions")
+    if os.path.isdir(desc):
+        shutil.copytree(desc, os.path.join(dst, "Descriptions"))
 
 
 def check_strings():

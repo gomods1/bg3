@@ -8,6 +8,7 @@
 -- a Left Alt press is injected instead (the game hides on release).
 local Ui = Ext.Require("Game/Ui.lua")
 local Vm = Ext.Require("Game/Vm.lua")
+local Threads = Ext.Require("Core/Threads.lua")
 
 local Highlights = {}
 
@@ -46,7 +47,7 @@ end
 -- { { uuid, name, isItem, containerState, stealing } }. Turns the highlight on and off again.
 function Highlights.Read(onResult)
     local ok = Vm.Run(dc(), "SetShowWorldTooltipsCommand", nil)
-    Ext.Timer.WaitForRealtime(SETTLE_MS, function()
+    Threads.After(SETTLE_MS, function()
         local list = ok and read() or {}
         Ext.Input.InjectKeyPress("LALT")
         onResult(list)

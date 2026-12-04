@@ -31,6 +31,15 @@ If you use BG3 Mod Manager, BG3 Access is a normal mod there; it must stay enabl
 - **Control M**: the mod menu. Everything the mod can do, listed for what is possible right now
   (combat and exploration first). Up and Down choose, Enter runs, Escape closes.
 - **Control R**: read the whole screen or list. **Control D**: details of the current item.
+- **Control L**: describe the place you are in: indoors or outdoors and how it is lit, the
+  furniture and large things around, smaller things by kind (tableware, food, books, weapons...),
+  people and bodies, what covers the ground (blood, water...), and the ways out. Everything is
+  named with the game's own words. (Also in the mod menu: "Describe this place".)
+
+Descriptions of what is seen: cinematic scenes, the two intro films, loading screen paintings,
+newspaper pictures and the illithid powers brain are described as they appear, in the game's
+language, without interrupting the voices. The mod menu has "Repeat the last description" and
+switches them all on or off; History has a "Scenes" list with every description so far.
 - In the mod's lists: Up and Down move, Home and End jump, Enter or Space activate, Left and Right
   change a value, Escape goes back.
 - The game's own keys work as usual (Space ends the turn, I inventory, M map, F5 quick save...).

@@ -7,7 +7,7 @@ local Places = {}
 
 -- onResult({ { name, position = {x,y,z}, radius, current } }) on a later frame.
 function Places.Visited(onResult)
-    Channels.Places:RequestToServer({ character = Entities.Controlled() }, function(reply)
+    Channels.Ask("Places", Channels.Places, { character = Entities.Controlled() }, function(reply)
         onResult(reply and reply.places or {})
     end)
 end

@@ -11,12 +11,16 @@
 -- Throw has two steps: first the thing to throw (only what the character can pick up: Game/
 -- Throwing), then where it goes (creatures, things, a place on the ground).
 local Combat = Ext.Require("Game/Combat.lua")
+local Details = Ext.Require("Exploration/Details.lua")
 local Throwing = Ext.Require("Game/Throwing.lua")
 local Items = Ext.Require("Game/Items.lua")
 local Hud = Ext.Require("Screens/Hud.lua")
 local Entities = Ext.Require("Game/Entities.lua")
 local Activate = Ext.Require("Game/Activate.lua")
 local Hotbar = Ext.Require("Game/Hotbar.lua")
+local Relations = Ext.Require("Game/Relations.lua")
+local Aim = Ext.Require("Game/Aim.lua")
+local Config = Ext.Require("Core/Config.lua")
 local Interactables = Ext.Require("Game/Interactables.lua")
 local CombatLog = Ext.Require("Game/CombatLog.lua")
 local Preview = Ext.Require("Game/Preview.lua")
@@ -38,6 +42,7 @@ local WORLD_TARGET_RADIUS = 25 -- meters: characters and objects to attack beyon
 local WORLD_TARGET_MAX_DY = 8
 local COMMAND_CHECK_MS = 1200 -- after the portrait command, the action starts or stays armed
 local CAMERA_SETTLE_MS = 600 -- the camera glides to its new centre
+local AIM_CLEAR_MS = 150 -- the picking state is rebuilt from the pointer on the next frames
 local PREVIEW_SETTLE_MS = 350 -- the preview follows the hover on later frames
 
 -- actionName: spoken title; onClose: called when targeting ends (confirmed or cancelled).
@@ -106,6 +111,12 @@ function Targeting.New(actionName, onClose, choosePlace, opts)
     end)
     self.targets = targets
     self.allTargets = targets
+    -- How the characters stand toward the party, for the crime guard (Targeting.CrimeGuard).
+    local others = {}
+    for _, t in ipairs(targets) do
+        if t.world and Entities.IsCharacter(t.uuid) and not Entities.IsPartyMember(t.uuid) then others[#others + 1] = t.uuid end
+    end
+    if #others > 0 then Relations.Fetch(others, function() end) end
     local armed = Hotbar.ArmedAction()
     if armed and armed.targeting == "Throw" and not armed.object then self:StartPicking() end
     return self
@@ -137,6 +148,7 @@ function Targeting:Build()
             describe = function()
                 return Strings.List({ Words.Combatant(t), t.uuid == self.me and L("target_self") })
             end,
+            detailsAsync = function(done) Details.Get({ uuid = t.uuid }, done) end,
         })
     end
     local targets = Preview.Targets()
@@ -183,12 +195,41 @@ end
 -- the game's preview for it.
 function Targeting:Speak(control, queued)
     self.blindConfirm = nil -- another target read: its own aim first
+    self.crimeOk = nil      -- and its own crime warning
     local t = self.targets[self.index]
     Speech.Say(control.Describe(), { interrupt = not queued })
     if not t then return end
     local index = self.index
     local centred, turned, told = false, false, false
-    local function onHover(ok, reason)
+    local previewSaid = nil
+    local onHover
+    -- The game's preview through the aim override first (Game/Aim: the hover is written into the
+    -- picking state, no mouse; verified 2026-12-04: Bao'ek'nuk 19 m away gave "60 percent to
+    -- hit" without the cursor on him). Said at once, then the override is cleared and the real
+    -- hover goes on (with its camera moves for targets off screen): the confirm needs it, and the
+    -- hover checks would read the override as a real hover.
+    local function sayPreview(p)
+        local text = Strings.List({ Words.Preview(p, nil, self.spellInfo), self:AreaWords(t.uuid) })
+        if text == previewSaid then return end
+        previewSaid = text
+        Speech.Say(text)
+    end
+    local function startHover() Activate.Hover(t.uuid, onHover) end
+    local function aimFirst()
+        if not Config.Get("combat.aimPreview") or t.uuid == self.me then startHover() return end
+        Aim.Set(t.uuid)
+        Timer.After(PREVIEW_SETTLE_MS, function()
+            local p = self.index == index and Preview.Read() or nil
+            Aim.Clear()
+            if self.index ~= index then return end
+            if p and (p.hitChance or p.damageMax or #p.messages > 0) then
+                told = true
+                sayPreview(p)
+            end
+            startHover()
+        end)
+    end
+    onHover = function(ok, reason)
         if self.index ~= index then return end -- the player moved on
         -- The camera moves below can take 10-15 s in all (an archer on a ledge in the worg pens:
         -- the preview came 16 s after the name, 2026-09-25): say that the aim goes on.
@@ -233,12 +274,10 @@ function Targeting:Speak(control, queued)
             return
         end
         Timer.After(PREVIEW_SETTLE_MS, function()
-            if self.index == index and Activate.IsHovering(t.uuid) then
-                Speech.Say(Strings.List({ Words.Preview(Preview.Read(), nil, self.spellInfo), self:AreaWords(t.uuid) }))
-            end
+            if self.index == index and Activate.IsHovering(t.uuid) then sayPreview(Preview.Read()) end
         end)
     end
-    Activate.Hover(t.uuid, onHover)
+    aimFirst()
 end
 
 -- Who else an area spell aimed at this target would catch, or nil (no area).
@@ -249,11 +288,42 @@ function Targeting:AreaWords(uuid)
     return Words.AreaCatches(caught, uuid)
 end
 
+-- Harm to someone who is not hostile is a crime and starts a fight: the user's real sessions
+-- (2026-12-03) both ended at the goblin checkpoint that way (Tav threw a guard at a worg; Gale's
+-- main-hand attack on the worg: "Assault", the whole camp hostile). A sighted player sees the
+-- attack cursor on a neutral creature first. So a harmful action (anything but a pure heal) on a
+-- living character outside the party who is not an enemy needs a second Enter, after a warning.
+-- Pure (tests): t { uuid, relation }, others from the caller.
+function Targeting.NeedsCrimeWarning(t, info, isPartyOrSelf, isDeadOrObject, worldRelation)
+    if isPartyOrSelf or isDeadOrObject then return false end
+    if t.relation == "Enemy" or worldRelation == "enemy" then return false end
+    if info and info.heals and not info.damages then return false end
+    return true
+end
+
+function Targeting:CrimeGuard(t)
+    if self.crimeOk == t.uuid then return false end
+    local partyOrSelf = t.uuid == self.me or Entities.IsPartyMember(t.uuid)
+    local deadOrObject = not Entities.IsCharacter(t.uuid) or Entities.IsDead(t.uuid)
+    if not Targeting.NeedsCrimeWarning(t, self.spellInfo, partyOrSelf, deadOrObject, Relations.Of(t.uuid)) then return false end
+    self.crimeOk = t.uuid
+    Speech.Say(L("target_not_hostile", { name = t.name or "?" }), { interrupt = true })
+    return true
+end
+
 function Targeting:Activate(aimed)
     if self.index > #self.targets then return ListScreen.Activate(self) end -- the place item
     local t = self.targets[self.index]
     if not t then
         Speech.Say(L("nothing_selected"), { interrupt = true })
+        return
+    end
+    if not aimed and self:CrimeGuard(t) then return end
+    if Aim.Target() then
+        -- The preview's aim override is still on: every hover check would read it as the real
+        -- cursor. Clear it and try again once the picking state is the game's own.
+        Aim.Clear()
+        Timer.After(AIM_CLEAR_MS, function() self:Activate(aimed) end)
         return
     end
     local function failed(reasonKey)
@@ -409,6 +479,7 @@ function Targeting:ClickTarget(t, failed, retried)
 end
 
 function Targeting:Close()
+    Aim.Clear() -- never leave the hover override behind
     if self.tactical == "mine" then Camera.SetTactical(false, function() end) end
     if self.onClose then self.onClose() end
 end

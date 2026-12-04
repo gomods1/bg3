@@ -20,6 +20,7 @@ local Config = Ext.Require("Core/Config.lua")
 local Log = Ext.Require("Core/Log.lua")
 local Poll = Ext.Require("Core/Poll.lua")
 local Recent = Ext.Require("Core/Recent.lua")
+local SaidLines = Ext.Require("Core/SaidLines.lua")
 local Router = Ext.Require("Screens/Router.lua")
 
 local Narrator = {}
@@ -102,6 +103,8 @@ local function barkWanted(e)
     local mode = Config.Get("speech.barks") or "all"
     if mode == "none" then return false end
     if mode == "party" and not (e.speaker ~= nil and Player.PartyNames()[e.speaker] == true) then return false end
+    -- Already spoken from the subtitles (Exploration/Subtitles), or about to be.
+    if e.said and e.said ~= "" and SaidLines:Take(e.said) then return false end
     -- A bark that keeps coming back within the window stays quiet as long as it keeps coming.
     return not barksSaid:Take(e.text)
 end

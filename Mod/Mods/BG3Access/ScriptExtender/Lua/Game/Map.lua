@@ -5,6 +5,7 @@
 -- Height (y), GameObject (VM with EntityUUID, empty for quest markers), QuestViews[] }.
 local Vm = Ext.Require("Game/Vm.lua")
 local Player = Ext.Require("Game/Player.lua")
+local Journal = Ext.Require("Game/Journal.lua")
 
 local Map = {}
 
@@ -40,9 +41,12 @@ function Map.Markers()
             local key = markerKey(kind, name, pos)
             if not seen[key] then
                 seen[key] = true
+                local quests = {}
+                for _, view in ipairs(Vm.List(m, "QuestViews")) do quests[#quests + 1] = Journal.ReadView(view) end
                 out[#out + 1] = {
                     type = kind,
                     name = name,
+                    quests = quests, -- Game/Journal.ReadView of the quests the marker belongs to
                     position = { pos[1], Vm.Get(m, "Height") or 0, pos[2] },
                     uuid = (uuid and uuid ~= "") and uuid or nil,
                 }

@@ -21,7 +21,7 @@ end
 
 -- Asks the server for the doors' states; onResult({ [uuid] = { opened, locked } }) on a later frame.
 function Doors.States(uuids, onResult)
-    Channels.DoorStates:RequestToServer({ uuids = uuids }, function(reply) onResult(reply or {}) end)
+    Channels.Ask("DoorStates", Channels.DoorStates, { uuids = uuids }, function(reply) onResult(reply or {}) end)
 end
 
 return Doors

@@ -4,6 +4,8 @@ local Loca = Ext.Require("Game/Loca.lua")
 local Loading = Ext.Require("Game/Loading.lua")
 local Speech = Ext.Require("Core/Speech.lua")
 local Strings = Ext.Require("Core/Strings.lua")
+local Describer = Ext.Require("Describe/Describer.lua")
+local Video = Ext.Require("Describe/Video.lua")
 
 local L = Strings.Get
 
@@ -26,14 +28,31 @@ function Passive.New(widget, page)
     elseif what == "" then text = ""
     elseif what then text = L(what) end
     text = text or widget.name
-    return setmetatable({ widget = widget.name, text = text, changing = CHANGING[widget.name], said = nil }, Passive)
+    -- widget.previous: the screen in front before this one (set by the router).
+    return setmetatable({ widget = widget.name, previous = widget.previous, text = text, changing = CHANGING[widget.name], said = nil }, Passive)
 end
 
 function Passive:Open()
     Speech.Say(self.text)
+    if self.widget == "(none)" then Video.Start() end
+end
+
+-- The router leaves this screen (another came in front, or the film was skipped).
+function Passive:OnLeave()
+    if self.widget == "(none)" then Video.Stop() end
 end
 
 function Passive:Tick()
+    if self.widget == "(none)" then Video.Tick() end
+    -- The loading screen's painting, described when it appears and each time the sequence
+    -- turns to another one (every 20 s on a long load), before the hint on it.
+    if self.widget == "root" then
+        local painting = Loading.Painting()
+        if painting and painting ~= self.painting then
+            self.painting = painting
+            Describer.Image(painting)
+        end
+    end
     local now = self.changing and self.changing()
     if now and now ~= self.said then
         self.said = now

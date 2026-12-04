@@ -4,14 +4,20 @@
 -- Tick subscriber, in registration order, guarded (an error in one poller never stops the others).
 -- The time each poller takes is kept (Poll.Report, for the dev channel: which poller costs what),
 -- so a slow tick can be traced to its cause instead of guessed at.
+-- Pollers read the UI, so they run through Threads.Ui (deferred to the UI update on SE v33+): the
+-- Tick only checks whether any is due.
 local Log = Ext.Require("Core/Log.lua")
+local Threads = Ext.Require("Core/Threads.lua")
 
 local Poll = {}
 
 local pollers = {} -- { name, ms, fn, last, calls, total, max }
 local subscribed = false
 
-local function onTick()
+local queued = false
+
+local function runDue()
+    queued = false
     local now = Ext.Timer.MonotonicTime()
     for _, p in ipairs(pollers) do
         if now - p.last >= p.ms then
@@ -22,6 +28,18 @@ local function onTick()
             p.calls = p.calls + 1
             p.total = p.total + took
             if took > p.max then p.max = took end
+        end
+    end
+end
+
+local function onTick()
+    if queued then return end
+    local now = Ext.Timer.MonotonicTime()
+    for _, p in ipairs(pollers) do
+        if now - p.last >= p.ms then
+            queued = true
+            Threads.Ui("poll", runDue)
+            return
         end
     end
 end

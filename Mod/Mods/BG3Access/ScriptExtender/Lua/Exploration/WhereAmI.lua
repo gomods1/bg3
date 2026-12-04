@@ -21,19 +21,10 @@ local PEOPLE_NAMED = 3    -- the nearest named; the rest counted
 
 -- Living characters outside the party within PEOPLE_RADIUS, nearest first: { names }.
 local function people(here)
-    local found = {}
-    for _, e in ipairs(Ext.Entity.GetAllEntitiesWithComponent("ClientCharacter")) do
-        local ok, uuid = pcall(function() return e.Uuid.EntityUuid end)
-        local p = ok and Entities.Position(uuid)
-        local name = p and Entities.Name(uuid)
-        if name and not Entities.IsPartyMember(uuid) and not Entities.IsDead(uuid) then
-            local d = Entities.Distance(p, here)
-            if d <= PEOPLE_RADIUS then found[#found + 1] = { name = name, d = d } end
-        end
-    end
-    table.sort(found, function(a, b) return a.d < b.d end)
     local names = {}
-    for i, f in ipairs(found) do names[i] = f.name end
+    for _, c in ipairs(Entities.CharactersNear(here, PEOPLE_RADIUS)) do
+        if c.name and not c.dead then names[#names + 1] = c.name end
+    end
     return names
 end
 

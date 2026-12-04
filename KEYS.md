@@ -21,6 +21,7 @@ focused item are direct.
 | Ctrl+M | Mod menu: the commands available here (Up/Down, Enter runs, Escape closes) | confirmed (in combat; over the Actions list) |
 | Ctrl+R | Read the whole screen / list (in dialogue: last line and the options) | confirmed (EULA, main menu, options, difficulty, character creation, loot, dialogue, lists) |
 | Ctrl+D | Details of the current item (option description, choice description, item description; in Nearby lists the item's value, rarity and the game's description) | confirmed (options rows, character creation choices, loot items, a mushroom in Nearby) |
+| Ctrl+L | Describe this place (`describePlace`, also in the mod menu): indoors/outdoors and lights, furniture and large things, smaller things by kind, people and bodies, surfaces on the ground, the ground, ways out | confirmed (2026-11-30: chapel ruins' refectory; Sunlit Wetlands outdoors) |
 
 Menu commands (in menu order; each can get a direct key in config.json, `keys.<id>`, default none):
 
@@ -44,6 +45,7 @@ Menu commands (in menu order; each can get a direct key in config.json, `keys.<i
 | Load a saved game (`loadGame`): the game's load screen, read by the mod: saves newest first with place, date and play time; Enter loads | in game | confirmed (QuickSave_8 loaded) |
 | Where am I (`whereAmI`): the area's name, the ground underfoot, which way the camera faces, the directions one can walk (15 m, else 6 m) and the people within 20 m | in game (HUD) | confirmed (the sanctum) |
 | Farther things (`farther`): usable things, doors and characters 40 to 150 m away (the game loads about that far), same keys as Nearby | in game (HUD) | confirmed (beach: Gale's bag 96 m, travelled there) |
+| Sound map of nearby things (`sonar`): one sound per nearby thing, nearest first; left/right = side in the camera view, loudness = distance, higher = above, lower = below or behind (enemy, ally, neutral, body, chest, item, door, open door, trap, passage, other) | in game (HUD) | ran without errors 2026-12-04 (Sunlit Wetlands, 19 things); not yet heard by a player |
 | Level up (`levelUp`): opens the level up of the selected character, or of the first one waiting | a party member can level up | confirmed (Shadowheart; Tav's was opened by the game's command during testing) |
 | Journal (`journal`): categories, quests, objectives; Enter on an objective reads the story so far | in game (HUD) | confirmed ("Misión principal", "Encuentra una cura") |
 | Read the screen (`readScreen`), also Ctrl+R | always | confirmed through the menu (read the Actions list underneath) |
@@ -95,6 +97,8 @@ These are claimed only while the screen or list is in front; elsewhere they stay
 | Home | place cursor | back to the character | untested |
 | Ctrl+M on the dice roll screen | dice roll | "Add Guía from Corazón Sombrío, 1d4" (each bonus the party can add; a verified click on it), "Take back Guía", "Roll again" (inspiration, when the game offers it) | confirmed for adding Guidance (Kagha's Intimidation check: "Guía added. Bonus plus 3 to plus 6", then "Rolled 18. Guía: 4. Total 24. Success") |
 | Left / Right | actions list, on a spell with several levels | the spell slot level to cast it with ("nivel 2, quedan 2 espacios"); Enter arms that level's variant | confirmed (Gale's Proyectil mágico at level 2: armed, targeting opened, cancelled) |
+| (mod menu) "Repetir la última descripción" (`describeAgain`) | anywhere | the last description of a scene, film or picture again, at once | built 2026-11-30, not yet heard through the menu |
+| (mod menu) "Descripciones de escenas e imágenes: activadas / desactivadas" (`describe`) | anywhere | switches all descriptions (config describe.enabled; describe.scenes / videos / images switch each kind) | built 2026-11-30, not yet heard through the menu |
 | (mod menu) "Comentarios: de todos / solo del grupo / ninguno" | anywhere | switches which barks are spoken (config speech.barks; the events history keeps them all); bindable as keys.barks | confirmed (switched to "solo del grupo", saved in config.json) |
 | G (the game's) | in game | group mode: splits the whole party or chains it again; the mod says the new groups ("Grupo unido", "Tav, por su cuenta. ...") | confirmed |
 | Ctrl+M on an inventory item | character panel, inventory list | "Acciones: <item>": the game's context menu for that item as a list (drop, throw, add to hotbar, send to camp, send to a companion, examine...); Enter chooses; Escape closes it | confirmed (bucket sent to Gale) |

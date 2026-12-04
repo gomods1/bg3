@@ -6,12 +6,14 @@ local Keys = Ext.Require("Core/Keys.lua")
 local Help = Ext.Require("Core/Help.lua")
 local Speech = Ext.Require("Core/Speech.lua")
 local Strings = Ext.Require("Core/Strings.lua")
+local Entities = Ext.Require("Game/Entities.lua")
 local Config = Ext.Require("Core/Config.lua")
 local Router = Ext.Require("Screens/Router.lua")
 local ModMenu = Ext.Require("Screens/ModMenu.lua")
 local History = Ext.Require("Screens/History.lua")
 local DialogueGame = Ext.Require("Game/Dialogue.lua")
 local Nearby = Ext.Require("Exploration/Nearby.lua")
+local Sonar = Ext.Require("Exploration/Sonar.lua")
 local Markers = Ext.Require("Exploration/Markers.lua")
 local TurnOrder = Ext.Require("Combat/TurnOrder.lua")
 local Party = Ext.Require("Combat/Party.lua")
@@ -32,16 +34,20 @@ local Waypoints = Ext.Require("Exploration/Waypoints.lua")
 local Explore = Ext.Require("Exploration/Explore.lua")
 local OnScreen = Ext.Require("Game/OnScreen.lua")
 local WhereAmI = Ext.Require("Exploration/WhereAmI.lua")
+local DescribePlace = Ext.Require("Exploration/DescribePlace.lua")
 local Places = Ext.Require("Exploration/Places.lua")
 local Signposts = Ext.Require("Exploration/Signposts.lua")
 local Marks = Ext.Require("Exploration/Marks.lua")
 local Stealth = Ext.Require("Exploration/Stealth.lua")
 local Travel = Ext.Require("Exploration/Travel.lua")
+local Details = Ext.Require("Exploration/Details.lua")
 local LevelUpGame = Ext.Require("Game/LevelUp.lua")
 local SpellbookGame = Ext.Require("Game/Spellbook.lua")
 local Camp = Ext.Require("Game/Camp.lua")
 local SaveLoad = Ext.Require("Game/SaveLoad.lua")
 local Spellbook = Ext.Require("Screens/Spellbook.lua")
+local Describer = Ext.Require("Describe/Describer.lua")
+local Threads = Ext.Require("Core/Threads.lua")
 
 local Setup = {}
 
@@ -75,6 +81,12 @@ function Setup.Register()
     })
     -- An action the game armed by itself (its keys, an item's "Lanzar") gets the mod's targeting.
     Hud.OnArmed = function(a) Actions.FollowArmed(Router.OpenModScreen, Router.CloseModScreen, a) end
+    -- Ctrl+D on the HUD: everything about the controlled character.
+    Hud.OnDetails = function()
+        Details.Get({ uuid = Entities.Controlled() }, function(text)
+            Speech.Say(text or Strings.Get("no_details"), { interrupt = true })
+        end)
+    end
     -- Walk to a place chosen with the place cursor (a click on the ground, the game's pathfinding
     -- and movement rules); in combat the game's preview says the meters it costs.
     Commands.Register({
@@ -119,10 +131,14 @@ function Setup.Register()
     Commands.Register({
         id = "nearby", group = "exploration", available = Router.InGame,
         run = function()
-            Ext.Timer.WaitForRealtime(HIGHLIGHT_DELAY_MS, function()
+            Threads.After(HIGHLIGHT_DELAY_MS, function()
                 Nearby.Gather(function(list) Router.OpenModScreen(Nearby.New(list, Router.CloseModScreen, Router.OpenModScreen)) end)
             end)
         end,
+    })
+    Commands.Register({
+        id = "sonar", group = "exploration", available = Router.InGame,
+        run = function() Threads.After(HIGHLIGHT_DELAY_MS, Sonar.Run) end,
     })
     Commands.Register({
         id = "farther", group = "exploration", available = Router.InGame,
@@ -203,6 +219,12 @@ function Setup.Register()
         id = "whereAmI", group = "exploration", available = Router.InGame,
         run = function() Speech.Say(WhereAmI.Text(), { interrupt = true }) end,
     })
+    -- What the place looks like: lights, furniture, things, people, ground, ways out
+    -- (Exploration/DescribePlace). Default key Ctrl+L ("lugar", "location").
+    Commands.Register({
+        id = "describePlace", group = "exploration", available = Router.InGame,
+        run = function() Speech.Say(DescribePlace.Text(), { interrupt = true }) end,
+    })
     Commands.Register({
         id = "markers", group = "exploration", available = Router.InGame,
         run = function() Router.OpenModScreen(Markers.New(Router.CloseModScreen, Router.OpenModScreen)) end,
@@ -239,6 +261,21 @@ function Setup.Register()
             local mode = BARK_MODES[Config.Get("speech.barks") or "all"] or "all"
             Config.Set("speech.barks", mode)
             Speech.Say(Strings.Get("action_barks_" .. mode), { interrupt = true })
+        end,
+    })
+    -- Visual descriptions (Describe/): the last one again, and all of them on or off.
+    Commands.Register({
+        id = "describeAgain", group = "speech",
+        run = function()
+            if not Describer.Repeat() then Speech.Say(Strings.Get("describe_nothing_yet"), { interrupt = true }) end
+        end,
+    })
+    Commands.Register({
+        id = "describe", group = "speech",
+        label = function() return Strings.Get(Describer.Enabled() and "action_describe_on" or "action_describe_off") end,
+        run = function()
+            Config.Set("describe.enabled", not Describer.Enabled())
+            Speech.Say(Strings.Get(Describer.Enabled() and "action_describe_on" or "action_describe_off"), { interrupt = true })
         end,
     })
     Commands.Register({

@@ -23,6 +23,15 @@ local function frontName()
     return w and w.name
 end
 
+-- Why a greyed entry cannot be chosen, when the game's rule is known; else nil.
+local PICKPOCKET = 15 -- TargetActionType
+local function whyNot(e)
+    -- The game's tutorial: "While next to but hidden from a character, you can use the Context
+    -- Menu to pickpocket" (verified 2026-12-04: greyed until Tav was hidden, enabled after).
+    if e.actionType == PICKPOCKET then return L("reason_pickpocket_hidden") end
+    return nil
+end
+
 -- state = { chosen }: set once an entry was clicked (the game closes its menu itself then; a
 -- cancel key sent after it reached the game menu instead, verified 2026-09-25).
 local function build(screen, widgetName, at, afterAction, state)
@@ -36,10 +45,11 @@ local function build(screen, widgetName, at, afterAction, state)
             local under = e.indented and title or nil -- "Enviar a" > "Gale"
             out[#out + 1] = Controls.Item({
                 kind = "button",
-                describe = function() return Strings.List({ e.text, not e.enabled and L("unavailable") }) end,
+                -- Pickpocket, an attack on a neutral: the game shows them in red
+                describe = function() return Strings.List({ e.text, not e.legal and L("menu_entry_crime"), not e.enabled and L("unavailable"), not e.enabled and whyNot(e) }) end,
                 activate = function()
                     if not e.enabled then
-                        Speech.Say(L("could_not_activate", { label = e.text, reason = L("reason_unavailable") }), { interrupt = true })
+                        Speech.Say(L("could_not_activate", { label = e.text, reason = whyNot(e) or L("reason_unavailable") }), { interrupt = true })
                         return
                     end
                     local before = frontName()

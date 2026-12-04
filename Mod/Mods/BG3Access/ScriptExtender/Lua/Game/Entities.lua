@@ -161,6 +161,25 @@ function Entities.IsDead(uuid)
     return ok and hp ~= nil and hp <= 0
 end
 
+-- Characters outside the party within radius meters of p (ground distance) and, when maxDy is
+-- given, at most maxDy meters above or below it: { { uuid, name (may be nil), d, dead } }, nearest
+-- first. Used by "where am I" and "describe this place".
+function Entities.CharactersNear(p, radius, maxDy)
+    local out = {}
+    for _, e in ipairs(Ext.Entity.GetAllEntitiesWithComponent("ClientCharacter")) do
+        local ok, uuid = pcall(function() return e.Uuid.EntityUuid end)
+        local q = ok and Entities.Position(uuid)
+        if q and not Entities.IsPartyMember(uuid) and (not maxDy or math.abs(q[2] - p[2]) <= maxDy) then
+            local d = Entities.Distance(q, p)
+            if d <= radius then
+                out[#out + 1] = { uuid = uuid, name = Entities.Name(uuid), d = d, dead = Entities.IsDead(uuid) }
+            end
+        end
+    end
+    table.sort(out, function(a, b) return a.d < b.d end)
+    return out
+end
+
 -- Ground distance in meters between two points { x, y, z } (height ignored).
 function Entities.Distance(a, b)
     return math.sqrt((a[1] - b[1]) ^ 2 + (a[3] - b[3]) ^ 2)

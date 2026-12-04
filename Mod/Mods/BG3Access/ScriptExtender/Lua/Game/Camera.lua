@@ -5,6 +5,7 @@
 -- 1.6 = 2560x1600). Checked: the controlled character's feet projected to (0.500, 0.621), where the
 -- screenshot shows them.
 local Input = Ext.Require("Game/Input.lua")
+local Threads = Ext.Require("Core/Threads.lua")
 
 local Camera = {}
 
@@ -92,7 +93,7 @@ function Camera.SetTactical(on, onDone)
         return
     end
     Ext.Input.InjectKeyPress(key)
-    Ext.Timer.WaitForRealtime(TACTICAL_SETTLE_MS, function() onDone(true) end)
+    Threads.After(TACTICAL_SETTLE_MS, function() onDone(true) end)
 end
 
 -- The camera's ground axes as unit vectors { x, z }: right (screen right) and forward (screen up),
@@ -130,7 +131,7 @@ local TURN_TRIES = 3
 local CENTER_SETTLE_MS = 400
 function Camera.Center(onDone)
     Ext.Input.InjectKeyPress("HOME")
-    if onDone then Ext.Timer.WaitForRealtime(CENTER_SETTLE_MS, onDone) end
+    if onDone then Threads.After(CENTER_SETTLE_MS, onDone) end
 end
 
 -- Center, checked: p (the character's position) must end up on screen. Home alone can do nothing:
@@ -149,7 +150,7 @@ function Camera.CenterOn(p, onDone)
     Camera.Center(function()
         if onScreen(p) then onDone(true) return end
         Ext.Input.InjectKeyDown(NUDGE_KEY)
-        Ext.Timer.WaitForRealtime(NUDGE_MS, function()
+        Threads.After(NUDGE_MS, function()
             Ext.Input.InjectKeyUp(NUDGE_KEY)
             Camera.Center(function() onDone(onScreen(p)) end)
         end)
@@ -170,7 +171,7 @@ function Camera.Unblock(p, onDone)
     if not d or d >= Camera.CLOSE_METERS then onDone(false) return end
     local key = Input.ScancodeFor("CameraZoomOut") or "PAGEDOWN"
     Ext.Input.InjectKeyDown(key)
-    Ext.Timer.WaitForRealtime(ZOOM_OUT_MS, function()
+    Threads.After(ZOOM_OUT_MS, function()
         Ext.Input.InjectKeyUp(key)
         local turns = 0
         local function check()
@@ -180,7 +181,7 @@ function Camera.Unblock(p, onDone)
             local a = math.rad(yaw + 90)
             Camera.TurnToward(math.cos(a), math.sin(a), check)
         end
-        Ext.Timer.WaitForRealtime(300, check)
+        Threads.After(300, check)
     end)
 end
 
@@ -195,9 +196,9 @@ function Camera.TurnToward(dx, dz, onDone)
         if math.abs(delta) <= TURN_TOLERANCE or tries > TURN_TRIES then onDone() return end
         local key = delta > 0 and "E" or "Q"
         Ext.Input.InjectKeyDown(key)
-        Ext.Timer.WaitForRealtime(math.floor(math.abs(delta) / DEGREES_PER_MS), function()
+        Threads.After(math.floor(math.abs(delta) / DEGREES_PER_MS), function()
             Ext.Input.InjectKeyUp(key)
-            Ext.Timer.WaitForRealtime(300, step) -- the camera eases out
+            Threads.After(300, step) -- the camera eases out
         end)
     end
     step()

@@ -22,6 +22,7 @@ local DEFAULTS = {
         details = "CTRL+D",
         help = "",
         nearby = "",
+        sonar = "",
         markers = "",
         status = "",
         turnOrder = "",
@@ -50,6 +51,9 @@ local DEFAULTS = {
         stopSpeech = "",
         resetSpeech = "",
         barks = "",
+        describePlace = "CTRL+L",
+        describeAgain = "",
+        describe = "",
     },
     combat = {
         -- Space in combat asks again while an action or bonus action is left.
@@ -57,6 +61,9 @@ local DEFAULTS = {
         -- How the combat log is spoken: "grouped" (one line per actor's turn, results by target;
         -- the party's own actions at once) or "full" (every line of the game's log).
         log = "grouped",
+        -- Targets the cursor cannot reach get the game's preview through the aim override
+        -- (Game/Aim) before the camera moves.
+        aimPreview = true,
     },
     speech = {
         -- Speak a hint at the end of each screen's opening announcement.
@@ -66,6 +73,28 @@ local DEFAULTS = {
         -- Barks (the lines characters say around the party, from the combat log): "all",
         -- "party" (only the party's own) or "none" (kept in the events history either way).
         barks = "all",
+    },
+    -- Descriptions of what is seen (Describe/): cinematic scenes, the intro films, pictures such
+    -- as loading screens and newspaper illustrations. enabled switches all of them.
+    describe = {
+        enabled = true,
+        scenes = true,
+        videos = true,
+        images = true,
+    },
+    notices = {
+        -- Say characters coming into view (Exploration/Arrivals).
+        arrivals = true,
+    },
+    input = {
+        -- Screen keys are claimed at once and handled on the UI side (SE v33 thread safety);
+        -- false: the older direct handling inside the key event.
+        deferRouterKeys = true,
+    },
+    -- Sound cues (Core/Sound: the sonar of nearby things). volume: 0 to 1.
+    sound = {
+        enabled = true,
+        volume = 0.8,
     },
     debug = {
         -- Log every key event to the bridge log (development).

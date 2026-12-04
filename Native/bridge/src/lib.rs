@@ -7,6 +7,7 @@ mod channel;
 mod log;
 mod mouse;
 mod paths;
+mod sound;
 mod speech;
 mod watchdog;
 
@@ -33,6 +34,7 @@ unsafe extern "system" fn init(_: *mut c_void) -> u32 {
     log::info(&format!("BG3 Access bridge {VERSION} starting"));
     let dir = paths::bridge_dir(SELF);
     speech::start(&dir);
+    sound::start(&dir);
     match channel::start() {
         Ok(()) => log::info("channel hook installed (KernelBase!CreateFileW)"),
         Err(e) => log::info(&format!("channel hook FAILED: {e}")),

@@ -5,6 +5,7 @@ local ItemStats = Ext.Require("Game/ItemStats.lua")
 local Player = Ext.Require("Game/Player.lua")
 local Vm = Ext.Require("Game/Vm.lua")
 local Strings = Ext.Require("Core/Strings.lua")
+local Glossary = Ext.Require("Game/Glossary.lua")
 
 local L = Strings.Get
 
@@ -66,6 +67,7 @@ function ItemWords.Details(item)
         item.uuid and ItemWords.Stats(item.uuid) or nil,
         item.weight and item.weight > 0 and L("item_weight", { kg = item.weight }) or nil,
         item.description,
+        Glossary.Explain(item.descriptionRaw),
     })
 end
 

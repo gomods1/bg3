@@ -487,11 +487,17 @@ function Activate.ClickHovered(uuid, onDone)
     end)
 end
 
-function Activate.WorldClick(uuid, onDone, heights)
+-- guard(): optional, checked once the hover is verified; false refuses the click with
+-- "reason_would_attack" (Travel.Interact: a talk or use must never become an attack).
+function Activate.WorldClick(uuid, onDone, heights, guard)
     onDone = onDone or function() end
     Activate.Hover(uuid, function(ok, reason)
         if not ok then
             onDone(false, reason or "reason_no_cursor")
+            return
+        end
+        if guard and not guard() then
+            onDone(false, "reason_would_attack")
             return
         end
         Activate.ClickHovered(uuid, onDone)

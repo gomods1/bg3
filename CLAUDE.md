@@ -36,7 +36,7 @@ Screens/modes: `SCREENS.md`.
 | Profile | `%LOCALAPPDATA%\Larian Studios\Baldur's Gate 3\` (`PlayerProfiles\Public\modsettings.lsx`, `config.lsf`, `Mods\`). Backup of the post-first-run profile: `saves/profile-backups/2026-09-24-after-first-run`. |
 | First run | EULA -> "Contenido explícito" -> gamma -> splash ("Pulsa cualquier tecla") -> main menu. Deleting `PlayerProfiles\Public\config.lsf` (`ShowFirstTimeSetup`) brings the flow back (used for testing). |
 | **ModCrashSanityCheck** | The game creates `<profile>\ModCrashSanityCheck\` at launch and removes it on a clean exit or once the main menu is reached. **If it exists at launch, the game loads no mods at all** (SE runs, our Lua never loads, silence). Killed test sessions trigger it. `tools/game.py launch` deletes it (dev only). Players: after a crash the mod is silent until the next clean start; the bridge watchdog says so after 90 s without a Lua hello (verified). The flag is cleared at the main menu, so one restart fixes it. |
-| Default keys | `Engine.pak: PlayerProfiles/Default/inputconfig.json` holds engine/debug/widget bindings only. The game's action bindings are not in any pak file; they were dumped at runtime (see "Game key bindings" below). SE uses **Ctrl+F12** (opens its console). |
+| Default keys | `Engine.pak: PlayerProfiles/Default/inputconfig.json` holds engine/debug/widget bindings only. **Correction (2026-12-04)**: the action defaults ARE in a pak: `Engine.pak: PlayerProfiles/Eoc/keyboard_1.json` (`extract/Engine/PlayerProfiles/Eoc/`, e.g. `"ToggleMap": [ "key:m" ]`; also controller_1.json). They were also dumped at runtime (see "Game key bindings" below). SE uses **Ctrl+F12** (opens its console). |
 
 ## Game key bindings (defaults, dumped at runtime 2026-09-24 with `tools/console/dump_bindings.lua`)
 
@@ -63,7 +63,8 @@ and **Ctrl + every letter except C V X Y Z**.
 (Screens/ModMenu): the commands usable right now (Core/Commands: id, group, `available()`, `run`),
 combat and exploration first, then the screen's and speech commands; the screen in front can add its
 own with `handler:Commands()`. Direct keys by default: only Ctrl+M, Ctrl+R (read screen) and Ctrl+D
-(details), which act on the focused item. Any command can get a key in
+(details), which act on the focused item, and Ctrl+L (describe this place: the user asked for a
+key, 2026-11-30; explained in install/README.md and the help line). Any command can get a key in
 `<profile>\Script Extender\BG3Access\config.json` (keys.<id>, "" = menu only); config v1's
 Ctrl+letters are migrated out. New features register a command; they do not take a new key.
 Screen handlers claim plain navigation keys (arrows, Enter, Space, Home/End, Tab) only while their
@@ -103,7 +104,8 @@ Mod/Mods/BG3Access/     the SE mod (packed to BG3Access.pak by tools/deploy.py w
             List/Sentences/Number/plurals), Bridge (channel writer), Speech (Say; Event = say + record
             in Buffers), Buffers (review buffers: events, combat, dialogue), Keys (named actions from
             config + router), Commands (registry behind the mod menu), Help, Gate (tested versions),
-            Text (game text cleanup), Timer (tick-driven short waits: SE timers step by ~233 ms)
+            Text (game text cleanup), Timer (tick-driven short waits: SE timers step by ~233 ms),
+            Threads (UI-thread vs game-thread code, SE v33 Ext.UI.Defer)
     Game/   the ONLY layer that names engine things: Ui (visual tree, widgets), Vm (view-model
             reading, commands), Loca, Activate (activation ladder, click hints, verified grid
             clicks), Input (game key bindings), Spells (stats: type, range, area, details, title),
@@ -161,7 +163,10 @@ belief that the game ignores input injected from its own process was this same e
 
 Protocol: `say <interrupt> <channel> <ttlMs> <text>` (text escaped: `\\` and `\n`), `stop`,
 `hello <token>`, `log <text>`, `mouse move <fx> <fy>` (fractions of client area; refused unless the
-game window is foreground), `mouse click <left|right>`.
+game window is foreground), `mouse click <left|right>`, `sound play <name> <pan> <gain> <pitch>`,
+`sound loop <slot> <name> <pan> <gain> <pitch>`, `sound stop <slot>`, `sound stopall`,
+`sound volume <g>`. The sound messages drive the bridge's cpal mixer (sound.rs, 2026-12-04), which
+plays `bin\BG3Access\sounds\<name>.wav`, copied from assets/sounds (zlib cues, see its NOTICE.md).
 
 ### Speech
 
@@ -193,6 +198,26 @@ Note: printing these logs through Python in Git Bash needs `sys.stdout.reconfigu
 - Comparing an expired engine object with `== nil` throws (SE's `__eq`): test with `not obj`.
 - Engine objects (UI elements, view models) expire at the end of the tick: never keep them in closures,
   timers or handler state; keep names and re-find (bit us once: all hover checks failed silently).
+- **SE v33 (installed 2026-11-30 with game 4.76.31.656 / 4.1.1.7631656; build commit 1fa0e10,
+  2026-10-24) renders Noesis in parallel with Lua.** Reading UI elements from Tick, timers, net
+  messages or KeyInput can catch them half destroyed. That crashed a session (2026-12-03): an access
+  violation in SE's `PropertyMapRegistrations<Noesis::FrameworkElement>` getter under
+  `ecl::ScriptExtender::OnUpdate`, right after the mod's Party list. SE logs "Accessing Noesis state
+  (Ext.UI.GetRoot()) from the global context carries a risk of crashing" once per session.
+  `Ext.UI.Defer(fn)` runs fn once at the start of the next UI update, on the UI thread, holding the
+  Lua lock: safe for Noesis. SE advises against changing game state there. Net sends
+  (`PostMessageToServer`) go into the network manager with no lock; `InjectKeyPress` has a mutex
+  (safe anywhere). The mod's answer is **Core/Threads** (Ui / Main / After / UiFn; Channels.Ask):
+  pollers, Timer, realtime waits, net replies, global key actions and the dev channel run deferred.
+  **Still open:** the screen router's `OnKey` runs inside KeyInput, because whether a key is
+  swallowed must be decided there. The installed build already has the fix for a Defer still
+  queued at shutdown (868349c). Upstream after it, not installed: `Ext.UI.Box` (box a Lua string:
+  CustomEvent commands without clicks) and fixed `PointToScreen`.
+- **Crash dumps**: SE's crash reporter writes `%TEMP%\OsiExtMiniDump.dmp` (the newest crash only;
+  no WER event, and SE still logs "Shutdown: Exiting" after it). Resolve addresses with the
+  `BG3ScriptExtender.symtab` next to the SE DLL (u32 count, then {rva, size, string offset} u32
+  triples, then the strings; format in SE's SymbolTableGenerator.cpp). Python `minidump` reads the
+  dump.
 - `Ext.Utils.LoadString(code, env)` works (dev channel). `Ext.Debug.GenerateIdeHelpers` needs Osiris
   (in a loaded game). The repo's `ref/bg3se` is HEAD (2026-09-23), newer than v32: check before using.
 
@@ -360,6 +385,26 @@ Note: printing these logs through Python in Git Bash needs `sys.stdout.reconfigu
 - **Rule (user, 2026-09-24)**: nothing a sighted player can click may be left out of the mod's lists
   because the highlight skips it (Game/Interactables adds UseAction items and characters). How
   the game hides objects until found (perception, secret doors) is to be researched.
+- **Off stage and buried treasure (verified 2026-12-04, Sunlit Wetlands):** a buried chest is
+  an item with the `OffStage` component (server `Osi.IsOnStage` 0; `IsInvisible` 1, like its
+  mound) lying 0.2 m from its "Dirt Mound" (`S_FOR_BuriedMound_03_...`, stats
+  OBJ_GenericImmutableObject, UseAction, no OffStage). `GetAllEntitiesWithComponent("OffStage")`
+  does NOT return it (one entity without a Uuid came back). Go through
+  `GetAllEntitiesWithComponent("InventoryOwner")` and test `e.OffStage`: 72 of the 94 loaded were
+  off stage, 0.1 ms. Hidden-item rolls reach the story as `RollResult("GLO_CONST_HiddenItemCheck",
+  roller, object, result 0/1, isActive, criticality)` (Server/Discoveries listens).
+- **Ready checks** ("are you ready?", points of no return) are message boxes (MessageBox.xaml,
+  ls.DCMessageBox, Context "ReadyCheckContent_*"): the MessageBox handler reads them.
+  `ReadyCheckGlobal` is a built-in call (`[DIV call]` in the Osiris log), which SE v33 cannot
+  listen to (only events, queries and story procedures/DBs). `RegisterListener` accepts any name
+  and arity without checking: confirm both from a real log line first.
+  `Ext.Loca.GetTranslatedStringKey(key)` resolves story string keys (GLO_Waypoint_Regionswap ->
+  "You are entering a different region. Venture forth?").
+- **Hover without the pointer (verified 2026-12-04):** writing PickingHelper `Inner` (positions,
+  PlaceableEntity, `field_154_Flags | 1`, `Inner[1..2]` GameObject/Character/Tooltip) and
+  `TargetOverride` from `Ext.Entity.OnSystemPostUpdate("PickingHelper", fn)` makes the game hover
+  that character: its hover card showed with the pointer elsewhere (Game/Aim). Previews and
+  clicks with it: untested.
 - Hidden objects, what is known (2026-09-24, session 5): Gale's passive Perception found a hole
   ("Agujero", an ItemPortal with TeleportOnUse) in El Hueco; the server item's `Known` flag was
   false before (save 18) and true after; it was never `Invisible` and no component differs. Many
@@ -511,6 +556,27 @@ Note: printing these logs through Python in Git Bash needs `sys.stdout.reconfigu
   DisplayTitle / KeyboardDescription handles; a shown tutorial's Title handle finds its name
   (Game/Tutorial.NameForTitle); Screens/TutorialHints adds the mod's keyboard way.
 
+## Pickpocketing and world menus (verified 2026-12-04, goblin camp, saves 106-107)
+
+- The world menu's "Pickpocket" (entry TargetActionType 15) is greyed until the character is
+  **hidden** next to the target (the game's tutorial says so); entries carry `IsLegal` (false =
+  a crime: Pickpocket, attacks on neutrals; shown in red).
+- Whose menu opened: `CurrentPlayer.UIData.WorldContextMenu` { Visible, EntityHandle, Placement };
+  EntityHandle is a boxed string (`.Str`) holding the entity handle as an integer:
+  `Ext.Entity.Get(Ext.Utils.IntegerToHandle(n))`. A right click verified on a goblin opened
+  Tav's menu ("Ungroup") because Tav walked under the cursor: Game/ContextMenu.OpenWorld checks.
+- Pickpocket widget: `DC.Container` (target character VM) `.Inventory.Slots[]`;
+  `SelectItemCommand(slot)` (the **slot**: with the item VM nothing happens) fills `CanSteal`
+  and `Roll` { Chance 0..1, DifficultyCheck, Modifiers[] (Name handle, Value), Finished,
+  Success, RolledNumber }; `TakeItemCommand(slot)` steals; `CloseWidgetCommand`. A failed
+  check closes the window, wakes a sleeper, and registers a "Steal" crime.
+- Hiding in view is a crime in the goblin camp ("Sneaking", one CrimeIsRegistered per witness,
+  each with its own id; witnesses walk over: OnCrimeInvestigatorSwitchedState Confronting).
+- Facing: `Transform.Transform.RotationQuat` {x, y, z, w}; the character's forward on the ground
+  is (2(wy - xz), 2(x^2 + y^2) - 1) (checked: Tav after walking toward Guard Gurgon).
+- `Entities.Name` (DisplayName) read nil for Sharp-Eye Raagg 40 m away and his name once close:
+  far characters can lack their name on the client.
+
 ## Trade facts (verified 2026-09-24, Arron)
 
 - Widget `Trade`: `TraderInventory.Slots[]`, `PartyCharacterInventories[]` (OwnerObject,
@@ -589,6 +655,33 @@ Note: printing these logs through Python in Git Bash needs `sys.stdout.reconfigu
 | Main menu | arrows do nothing visible; mouse only |
 | Difficulty (DMSettings) | Left/Right change the preset (real and injected keys) |
 | Options | Escape closes |
+
+## Visual descriptions (Describe/, verified 2026-11-30 on game 4.1.1.7631656)
+
+User request (2026-11-30): every scene, cinematic, film and meaningful picture described as it
+happens, through the normal announcements and a review buffer ("Escenas" in History). Design:
+- **Cinematics are in-engine dialogue timelines**, not films: 9,371 dialog files, 9,273 with a
+  timeline. Only three Bink 2 films exist (Larian logo; GUS_CGI01_Part1 1:50 before character
+  creation; Part2 4:04 after it), with no subtitles in any language.
+- **Runtime**: server `Ext.Utils.GetDialogManager().Dialogs[id]` gives `ActiveDialog.FileName`
+  (the .lsj, nested dialogs included), `CurrentNode.UUID` (the node playing; it matched the dialog
+  file's node ids), `IsTimelineEnabled`, `IsPlayerWatchingTimeline` (false for automated/PAD
+  dialogs). Server/Scenes broadcasts node changes (Net/Channels SceneNode); Describe/Scenes
+  speaks set "scenes/<dialog>" entries. Alias nodes may be reported by their own id: the writer
+  copies the target's words to them.
+- **Words**: written offline by Claude (tools/scenes/describe_scenes.py, Message Batches) from
+  tools/scenes/scene_facts.py (timeline shots, animations, emotions, effects, the writers'
+  CinematicNodeContext/NodeContext notes; see tools/scenes/NOTES.md). Data:
+  `Mod/Mods/BG3Access/Descriptions/<lang>/{images,videos}.json`, `scenes/<dialog>.json`, read with
+  `Ext.IO.LoadFile(path, "data")` (loose copies under Data\Mods\BG3Access override the pak in dev).
+- **Loading screen painting**: the `ls.LSImageSequence` under `LoadingImages` keeps the current
+  picture in its local `Source` (UriSource ".../loadScreen_BGartwork_N.png"); animated Opacity
+  reads 0. Fixed pictures follow LoadingState/LevelName (tools/scenes/IMAGES.md).
+- **Films**: frames captured in game (tools/scenes/capture_film.py), tracks timed from the film's
+  start (the router sees a film 1.5 s late).
+- Loading a save restarts the client Lua (a dev probe armed before F8 is lost).
+- A stale WorldContextMenu left open over a character makes every hover on it fail
+  (Ui.WidgetUnderPointer): close menus before aiming.
 
 ## Offline tests (`tools/test_lua.py`, 2026-09-26)
 

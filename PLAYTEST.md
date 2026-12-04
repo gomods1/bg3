@@ -87,6 +87,12 @@ variants not), **built, untested**, **not built**.
 | Saving overlay | verified (announced) | "Saving" | the save screen (not built) |
 | Load game (menu command, widget LoadGame) | verified | "QuickSave_8, Naturaleza, 24/9/2026 14:27, played 5 h 17 min" (18 saves, newest first); Enter selected it (SelectedSave) and loaded with the game's Enter (SE blocks DCSavegames commands) | the "unsaved progress" warning box, loading from the main menu, cloud/crossplay rows, deleting saves (SE blocks it) |
 | Videos | verified | intro and post-creation cinematic: "Video. Escape skips it." (no widget visible, settles 1.5 s) | videos that cannot be skipped |
+| Film descriptions | verified | (2026-11-30, new games, Balanced, random character) Part1: all 18 entries spoken in time, 0.1-99.5 s after the film was seen; Part2 (48 entries, opening recaptured): its own track after character creation (fixed: the HUD flashes between creation and the film, so the film is chosen by the last real screen); Escape on either film stopped the track at once | Part2 heard to its end (only its first minute was); the track while a screen reader is slower than ~15 characters/s |
+| Loading screen paintings | verified | (2026-11-30) first load: painting 15 described; act 1 quick load in the chapel ruins: the LSImageSequence's Source named painting 12 (the valley), described before the tips | rotation to the next painting on a long load, act 2/3 sets, creche; the tutorial load said painting 13 (verified); the load into character creation (0.7 s) said only its tip, no painting (left so: a picture shown for under a second is not worth a long description over the screen that follows) |
+| Book pictures (gazette) | partial | ordinary books unchanged after the hook (2026-11-30, chapel ruins: "Nota rancia" from the inventory read as before, title and 2 paragraphs, no picture lines). The nautiloid's "Tablilla de runas" opened no Book widget (click or "Leer (Tav)"). Gazette issues: act 3 only | a gazette issue |
+| Describe this place (Ctrl+L) | verified | (2026-11-30) chapel ruins' refectory: "Interior, bajo techo. Luces: Brasero: 2, Vela: 3... Muebles y objetos grandes: Banco de granito: 3, Mesa: 2... 5 cuerpos. En el suelo: sangre. Sobre piedra. Salidas: ..."; Sunlit Wetlands: "Parcialmente a cubierto" (trees over some of the 5 sky rays), herbs as plants, no traps (Disarmable items are never described: undiscovered ones are invisible). Ctrl+L pressed during a hot reload reached the game (an Inspiration screen opened) | caves, Underdark, camp, a city street, night |
+| Illithid powers brain | verified | (2026-11-30, nautiloid start, save 104) B: "TadpolePowersTree", then the brain described and "Ninguna zona del cerebro está infectada todavía." (all 26 powers are listed; only State Active count) | a character with powers taken |
+| Scene descriptions | verified | (2026-11-30, chapel ruins, game 4.1.1.7631656) talking to Gale (context menu "Hablar"): the server's dialog manager reported Gale_InParty2_Nested_TopicalGreetings then Gale_InParty2 and each node; "Gale extiende la mano hacia ti." spoken as his "¿Puedo?" node started (artifact topic; declined by Persuasion, nothing given, not saved) | (2026-11-30, nautiloid start, new game) the brine pool ("Criadero", walked to with Nearby): "_start" said just before the narrator's first line; option 1 (reach into it): its timed track said "Alargas la mano hacia el depósito." at the node's start and "El recipiente estalla..." 2,405 ms later (track: 2.4 s), then the game knocked Tav down | a long silent cinematic in play (CRA_Crash's track was fed to the client in game: its 11 beats came 4.6...67.5 s after the start, each within 0.1 s; some beats were longer than the gap to the next, so the writer now keeps each one inside its gap), alias nodes in the game, camp and romance scenes, multiplayer |
 | In-game (HUD only) | verified | router stays silent and claims no keys | |
 | Loading screen | verified | "Loading" | loading tips text |
 
@@ -202,6 +208,26 @@ Not built: inventory, equipment, character sheet, spellbook, level up, trading, 
 chest, rests. Loot "Take all" is the only item action (verified).
 
 ---
+
+### 3.x Visual-only cues (2026-12-04, test save QuickSave_103: Tav, Gale, Shadowheart; Sunlit Wetlands -> Goblin Camp)
+
+| Feature | Status | Verified | Not exercised / risks |
+|---|---|---|---|
+| Arrivals (Exploration/Arrivals) | verified | goblin checkpoint and camp: grouped names, distance, direction; no flood walking in | crowded places (the grove, cities); characters that only get a name later |
+| New map place (PROC_CheckSetRegionMarker) | verified | "New place on the map: Goblin Camp" | other places; one per party member is deduplicated (by key) |
+| Crime guard (Targeting) | verified | main-hand attack on a neutral goblin warned, Escape left nothing armed | spells, throws (picking a creature up), confirm after the warning, Nearby's click guard (reason_would_attack) |
+| Aim-first preview (Targeting) | verified | 0.35 s previews on near targets; off-screen goblin 19 m | in combat; area spells; several-target spells; confirm with the override |
+| Buried treasure (OffStage) | verified | chest hidden, mound says "buried treasure: dig it up with a shovel" | digging with a shovel; other buried items |
+| Hidden finds / traps / StoryReveal / ambush / spotted | built, partly simulated | wording by simulated messages | no real event yet; listener arities taken from real log lines |
+| Crime / confront (Exploration/Discoveries) | verified 2026-12-04 | hiding in view in the goblin camp: "Crime noticed: Tav was seen sneaking where it is not allowed", "Sharp-Eye Aggy is coming to confront you, 2 meters, ahead", Guard Gurgon the same; a failed pickpocket: "Crime noticed: Tav was seen stealing" | each witness registers its own crime (ids 54-57 for one Hide): said twice once, now gathered per kind and criminal for 10 s (offline only); confrontations that become dialogues or fights |
+| Pickpocket screen (Screens/Pickpocket) | verified 2026-12-04 | Tav hidden behind the sleeping Sharp-Eye Raagg (save 107): "Pickpocket: Sharp-Eye Raagg", items, Enter: "70 percent chance, difficulty 7, Dexterity plus 1. Enter again...", Enter: "Rolled 12 against 7: success, Gold stolen"; a failed try (save 106) closed the window and the game's log said the rest; Close button | heavier/valuable items (higher DC, CanSteal false), a target awake, being noticed while the window is open, Ctrl+D on an item |
+| World context menus: target check, crime and pickpocket words | verified 2026-12-04 | a right click that landed on Tav (walking in) gave his "Ungroup" menu for Sharp-Eye Aggy: now checked by UIData.WorldContextMenu.EntityHandle and retried (Aggy's own menu the next time); "Pickpocket, a crime, unavailable, only while hidden and right next to them" | the second wrong menu in a row (reason_menu_on_other); items' menus (only characters checked) |
+| Hiding unseen (Exploration/Stealth) | verified 2026-12-04 | "Hiding, nobody sees you" after C behind Raagg | starting to hide while someone sees (unchanged path) |
+| Harm out of combat, downed and death saves, surprise | built, untested | offline tests | real damage, a downed member, a surprise round |
+| Ambient subtitles (OverheadInfo) | built, untested | DC readable | a line not in the combat log |
+| TutorialPopup handler | built, untested | | the popup itself |
+| Sonar (sound map) | built | ran with 19 things, no errors | not heard by a player |
+| Deferred router keys | verified | main menu, mod menu, character panel (I re-injected closes it) | text entry, dialogue numbers, held keys on game screens |
 
 ## 4. Assumptions that other characters, classes or paths could break
 

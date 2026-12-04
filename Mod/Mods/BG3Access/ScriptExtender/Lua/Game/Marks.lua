@@ -7,7 +7,7 @@ local Marks = {}
 
 local function ask(data, onResult)
     data.character = Entities.Controlled()
-    Channels.Marks:RequestToServer(data, function(reply)
+    Channels.Ask("Marks", Channels.Marks, data, function(reply)
         if onResult then onResult(reply and reply.marks or {}) end
     end)
 end

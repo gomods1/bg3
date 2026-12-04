@@ -74,6 +74,7 @@ def main():
     licenses = os.path.join(deploy.PRISM, "LICENSES")
     if os.path.exists(licenses):
         shutil.copytree(licenses, os.path.join(files, "bin", "BG3Access", "prism-LICENSES"))
+    shutil.copytree(os.path.join(REPO, "assets", "sounds"), os.path.join(files, "bin", "BG3Access", "sounds"))
     deploy.copy(pak, os.path.join(files, "Mods", "BG3Access.pak"))
     for name in ("README.md", "install.bat", "install.ps1", "uninstall.bat", "uninstall.ps1"):
         deploy.copy(os.path.join(REPO, "install", name), os.path.join(out, name))

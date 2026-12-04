@@ -88,7 +88,8 @@ fn unescape(s: &str) -> String {
 
 /// One message per line (see gate.md 4.3):
 /// `say <interrupt 0|1> <channel> <ttlMs> <text>`, `stop`, `speech reset`, `hello <modVersion>`, `log <text>`,
-/// `mouse move <fx> <fy>` (fractions of the client area), `mouse click <left|right>`.
+/// `mouse move <fx> <fy>` (fractions of the client area), `mouse click <left|right>`,
+/// `sound play|loop|stop|stopall|volume ...` (see sound.rs).
 fn dispatch(line: &str) {
     let line = line.trim_end_matches('\r');
     let (cmd, rest) = line.split_once(' ').unwrap_or((line, ""));
@@ -121,6 +122,11 @@ fn dispatch(line: &str) {
             };
             if let Err(e) = result {
                 crate::log::info(&format!("mouse {rest}: {e}"));
+            }
+        }
+        "sound" => {
+            if let Err(e) = crate::sound::command(rest) {
+                crate::log::info(&format!("sound {rest}: {e}"));
             }
         }
         "" => {}

@@ -10,6 +10,7 @@ local Options = Ext.Require("Game/Options.lua")
 local Speech = Ext.Require("Core/Speech.lua")
 local Timer = Ext.Require("Core/Timer.lua")
 local Strings = Ext.Require("Core/Strings.lua")
+local Threads = Ext.Require("Core/Threads.lua")
 
 local L = Strings.Get
 
@@ -20,7 +21,7 @@ local READBACK_MS = 150
 
 -- Speaks fn()'s text after a (deferred) game command had time to apply.
 function Controls.SayLater(fn)
-    Ext.Timer.WaitForRealtime(READBACK_MS, function()
+    Threads.After(READBACK_MS, function()
         local text = fn()
         if text then Speech.Say(text, { interrupt = true }) end
     end)
@@ -44,7 +45,8 @@ function Controls.SayWhenChanged(read, before)
 end
 
 -- A control from functions: opts { kind = "text"|"button"|"option", describe = fn -> string,
--- activate = fn?, change = fn(delta, fine)?, details = fn -> string? }. Screen-specific controls
+-- activate = fn?, change = fn(delta, fine)?, details = fn -> string?, detailsAsync =
+-- fn(onDone(text))? (details the server must be asked for first) }. Screen-specific controls
 -- (character creation choices, abilities, skills) are built with this.
 function Controls.Item(opts)
     return {
@@ -53,6 +55,7 @@ function Controls.Item(opts)
         Activate = opts.activate,
         Change = opts.change,
         Details = opts.details,
+        DetailsAsync = opts.detailsAsync,
     }
 end
 
@@ -95,7 +98,7 @@ function Controls.CheckBox(opts)
             Speech.Say(L("cannot_change"), { interrupt = true })
             return
         end
-        Ext.Timer.WaitForRealtime(READBACK_MS, function() Speech.Say(state(), { interrupt = true }) end)
+        Threads.After(READBACK_MS, function() Speech.Say(state(), { interrupt = true }) end)
     end
     function c.Activate() set(not opts.get()) end
     function c.Change(delta) set(delta > 0) end
@@ -138,7 +141,7 @@ local function describeRow(r)
 end
 
 local function readBack(widgetName, index)
-    Ext.Timer.WaitForRealtime(READBACK_MS, function()
+    Threads.After(READBACK_MS, function()
         local r = Options.Row(widgetName, index)
         if r then Speech.Say(rowValue(r) or describeRow(r), { interrupt = true }) end
     end)

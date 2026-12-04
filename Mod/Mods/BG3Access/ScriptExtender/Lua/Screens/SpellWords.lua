@@ -5,6 +5,7 @@
 local Spells = Ext.Require("Game/Spells.lua")
 local Strings = Ext.Require("Core/Strings.lua")
 local Text = Ext.Require("Core/Text.lua")
+local Glossary = Ext.Require("Game/Glossary.lua")
 
 local L = Strings.Get
 
@@ -67,6 +68,7 @@ function SpellWords.Details(id)
         d.concentration and L("spell_concentration"),
         d.ritual and L("spell_ritual"),
         SpellWords.Description(d),
+        Glossary.Explain(d.description),
     })
 end
 

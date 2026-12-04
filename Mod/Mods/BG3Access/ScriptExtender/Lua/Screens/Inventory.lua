@@ -17,6 +17,7 @@ local Controls = Ext.Require("Screens/Controls.lua")
 local ItemWords = Ext.Require("Screens/ItemWords.lua")
 local ContextMenuList = Ext.Require("Screens/ContextMenuList.lua")
 local SheetWords = Ext.Require("Screens/SheetWords.lua")
+local Threads = Ext.Require("Core/Threads.lua")
 
 local L = Strings.Get
 
@@ -74,11 +75,11 @@ function Inventory:ItemsList()
                     end
                     self.confirmEquip = nil
                 end
-                if not Game.Use(item.slot) then
+                if not Game.Use(item.slot, item.uuid) then
                     Speech.Say(L("could_not_activate", { label = item.name, reason = L("reason_unavailable") }), { interrupt = true })
                     return
                 end
-                Ext.Timer.WaitForRealtime(READBACK_MS, function()
+                Threads.After(READBACK_MS, function()
                     self:Refresh()
                     local c = self:Current()
                     Speech.Say(L(item.isEquipment and "item_equipped_now" or "item_used", { name = item.name }), { interrupt = true })
@@ -111,7 +112,7 @@ function Inventory:EquipmentList()
                     Speech.Say(L("could_not_activate", { label = slot.item.name, reason = L("reason_unavailable") }), { interrupt = true })
                     return
                 end
-                Ext.Timer.WaitForRealtime(READBACK_MS, function()
+                Threads.After(READBACK_MS, function()
                     self:Refresh()
                     Speech.Say(L("item_unequipped", { name = slot.item.name }), { interrupt = true })
                 end)

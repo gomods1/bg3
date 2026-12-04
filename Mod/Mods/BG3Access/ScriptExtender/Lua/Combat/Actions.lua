@@ -17,12 +17,14 @@ local Combat = Ext.Require("Game/Combat.lua")
 local Entities = Ext.Require("Game/Entities.lua")
 local Speech = Ext.Require("Core/Speech.lua")
 local Strings = Ext.Require("Core/Strings.lua")
+local SpellWords = Ext.Require("Screens/SpellWords.lua")
 local Loca = Ext.Require("Game/Loca.lua")
 local ListScreen = Ext.Require("Screens/ListScreen.lua")
 local Controls = Ext.Require("Screens/Controls.lua")
 local Targeting = Ext.Require("Combat/Targeting.lua")
 local Place = Ext.Require("Combat/Place.lua")
 local Hud = Ext.Require("Screens/Hud.lua")
+local Threads = Ext.Require("Core/Threads.lua")
 
 local L = Strings.Get
 
@@ -109,6 +111,10 @@ function Actions:Build()
         local item = Controls.Item({
             kind = "button",
             describe = function() return self:Describe(a) end,
+            -- Ctrl+D: the spell's (or the item's spell's) numbers and description.
+            details = function()
+                return Strings.Sentences({ not a.canUse and unavailableWords(a) or nil, a.id and SpellWords.Details(a.id) or nil })
+            end,
             activate = function() self:Use(a) end,
             change = a.levels and function(delta) self:ChangeLevel(a, delta) end or nil,
         })
@@ -138,7 +144,7 @@ function Actions.OpenTargeting(open, onClose, name, id, targeting, confirmSelf)
         open(Targeting.New(name, onClose, place, { spell = id }))
     elseif how == "self" then
         if onClose then onClose() end
-        Ext.Timer.WaitForRealtime(ARM_SETTLE_MS, function()
+        Threads.After(ARM_SETTLE_MS, function()
             if not Combat.TargetArmedAction(Entities.Controlled()) then refuse(name) end
         end)
     else
@@ -174,7 +180,7 @@ function Actions:Use(a)
         return
     end
     if a.item and not a.targeting then
-        Ext.Timer.WaitForRealtime(USE_SETTLE_MS, function()
+        Threads.After(USE_SETTLE_MS, function()
             if Hotbar.Armed() then place() elseif self.onClose then self.onClose() end
         end)
         return

@@ -11,6 +11,8 @@ local Narrator = Ext.Require("Combat/Narrator.lua")
 local Speech = Ext.Require("Core/Speech.lua")
 local Strings = Ext.Require("Core/Strings.lua")
 local Poll = Ext.Require("Core/Poll.lua")
+local Threads = Ext.Require("Core/Threads.lua")
+local Entities = Ext.Require("Game/Entities.lua")
 
 local L = Strings.Get
 
@@ -18,6 +20,7 @@ local Tracker = {}
 
 local POLL_MS = 200
 local END_DELAY_MS = 600
+local SURPRISE_CHECK_MS = 1200
 
 local state = { combat = nil, turnKey = nil, selected = nil, switchAt = nil, turnAt = 0, expectUntil = 0 }
 
@@ -63,9 +66,21 @@ local function poll()
                 if c.relation == "Enemy" then enemies = enemies + 1 end
             end
             Speech.Event(L("combat_started", { n = enemies }), "combat")
+            -- Surprise (status SURPRISED: no turn in the first round): the game shows it as a
+            -- picture on the initiative banner. Checked a moment later, once statuses are set.
+            Threads.After(SURPRISE_CHECK_MS, function()
+                local party, enemies = {}, 0
+                for _, c in ipairs(Combat.Combatants()) do
+                    if c.uuid and Entities.HasStatus(c.uuid, "SURPRISED") then
+                        if c.relation == "Player" then party[#party + 1] = c.name or "?" elseif c.relation == "Enemy" then enemies = enemies + 1 end
+                    end
+                end
+                if #party > 0 then Speech.Event(L("combat_surprised_party", { names = Strings.List(party) }), "combat") end
+                if enemies > 0 then Speech.Event(L("combat_surprised_enemies", { n = enemies }), "combat") end
+            end)
         elseif state.combat then
             -- After the narrator has spoken the last log lines (the kill that ended the fight).
-            Ext.Timer.WaitForRealtime(END_DELAY_MS, function() Speech.Event(L("combat_ended"), "combat") end)
+            Threads.After(END_DELAY_MS, function() Speech.Event(L("combat_ended"), "combat") end)
         end
         state.combat, state.turnKey = id, nil
     end

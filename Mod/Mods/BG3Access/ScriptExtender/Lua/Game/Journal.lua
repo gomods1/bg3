@@ -27,6 +27,10 @@ local function readQuest(view)
     return out
 end
 
+-- One quest view (a journal entry, or a quest marker's QuestViews[]): { title, inProgress,
+-- objectives = { { text, steps } }, subquests }.
+Journal.ReadView = readQuest
+
 -- { { name, updated, quests = { { title, inProgress, objectives = { { text, steps = { text } } },
 --   subquests = { same } } } } }
 function Journal.Read()

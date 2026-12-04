@@ -15,6 +15,9 @@ local Tutorial = Ext.Require("Game/Tutorial.lua")
 
 local Notification = {}
 
+local PASSIVE_SUCCESS = "h820e2fcag316bg4939gb2e1g2a41ce286d4b" -- "Éxito" / "Success"
+local PASSIVE_FAILURE = "ha81a7198g8adag4775g8bceg7376da401478"
+
 -- The banner's text as shown (run-built TextBlocks under NotificationWidget) that starts with
 -- prefix, or nil.
 local function shownStartingWith(prefix)
@@ -60,6 +63,13 @@ function Notification.Read()
     if not n then return nil end
     local parts = {}
     local function add(s) if s and s ~= "" then parts[#parts + 1] = s end end
+    -- A passive roll in a conversation (type PassiveRoll, NotificationLib.xaml
+    -- PassiveRollDialogueNotificationTemplate) shows the outcome first, in the game's own words,
+    -- by its Success flag: the banner's text alone does not say it (widget audit 2026-12-04).
+    if Vm.Enum(n, "Type") == "PassiveRoll" then
+        local success = Vm.Get(n, "Success")
+        if success ~= nil then add(Loca.Text(success == true and PASSIVE_SUCCESS or PASSIVE_FAILURE)) end
+    end
     add(Vm.Text(n, "TitlePrefix"))
     add(Vm.Text(n, "Title"))
     -- Some messages are templates themselves ("[1] actualizaciones nuevas disponibles en el diario",

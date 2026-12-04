@@ -21,6 +21,7 @@ local SCREENS = {
     Ext.Require("Screens/CharacterCreation.lua"),
     Ext.Require("Screens/Container.lua"),
     Ext.Require("Screens/Tutorial.lua"),
+    Ext.Require("Screens/TutorialPopup.lua"),
     Ext.Require("Screens/Dialogue.lua"),
     Ext.Require("Screens/ActiveRoll.lua"),
     Ext.Require("Screens/Inventory.lua"),
@@ -29,6 +30,7 @@ local SCREENS = {
     Ext.Require("Screens/Camp.lua"),
     Ext.Require("Screens/LoadGame.lua"),
     Ext.Require("Screens/Trade.lua"),
+    Ext.Require("Screens/Pickpocket.lua"),
     Ext.Require("Screens/Reward.lua"),
     Ext.Require("Screens/Book.lua"),
     Ext.Require("Screens/Credits.lua"),
@@ -48,15 +50,31 @@ Router.current = nil -- widget name in front
 Router.handler = nil
 local below = {} -- handlers under a pushed mod screen (the mod menu), restored by PopModScreen
 
+-- The handlers under the mod menu are dropped when a screen takes the place of the whole stack:
+-- they are told as the top one is (targeting under the menu when F5's "Guardando" came up had its
+-- armed action left unfollowed; a film's track under the menu was never stopped).
+local function dropBelow()
+    for _, h in ipairs(below) do
+        if h then
+            if h.OnReplaced then Log.Guard("replaced screen below", function() h:OnReplaced() end) end
+            if h.OnLeave then Log.Guard("leave screen below", function() h:OnLeave() end) end
+        end
+    end
+    below = {}
+end
+
 local function open(widget)
     -- A mod screen the game's own screen replaces (a quick save's "Guardando" over targeting) is
     -- told, so what it needs can start again afterwards (Combat/Targeting: the armed action).
     local replaced = Router.handler
     if replaced and replaced.OnReplaced then Log.Guard("replaced screen", function() replaced:OnReplaced() end) end
+    if replaced and replaced.OnLeave then Log.Guard("leave screen", function() replaced:OnLeave() end) end
+    Router.previous = Router.current
     Router.current = widget and widget.name or nil
     Router.handler = nil
-    below = {}
+    dropBelow()
     if not widget then return end
+    widget.previous = Router.previous
     Bridge.Log("screen: " .. widget.name .. " (" .. tostring(widget.dcType) .. ")")
     local module = byWidget[widget.name] or byDcType[widget.dcType or ""] or Generic
     local ok, h = pcall(module.New, widget, Ui.Page(widget.name))
@@ -67,6 +85,15 @@ local function open(widget)
     end
     Router.handler = h
     Log.Guard("open " .. widget.name, function() h:Open() end)
+    for _, fn in ipairs(Router.openWatchers) do
+        Log.Guard("watch " .. widget.name, function() fn(widget.name) end)
+    end
+end
+
+-- fn(widgetName) after each game screen opened and was announced (Describe/Pictures).
+Router.openWatchers = {}
+function Router.WatchOpen(fn)
+    Router.openWatchers[#Router.openWatchers + 1] = fn
 end
 
 -- A screen's view model often fills a frame or two after the widget appears: open the handler
@@ -117,6 +144,19 @@ function Router.OnKey(combo)
     return handled == true
 end
 
+-- Whether the handler in front will take combo, decided without reading the UI (Core/Keys calls
+-- this inside KeyInput; the handler itself runs later on the UI side). A handler may say with
+-- handler:Claims(combo); otherwise every key goes to it.
+function Router.Claims(combo)
+    local h = Router.handler
+    if not (h and h.OnKey) then return false end
+    if h.Claims then
+        local ok, claims = pcall(h.Claims, h, combo)
+        return ok and claims == true
+    end
+    return true
+end
+
 -- Mod screens: lists the mod opens itself over the in-game HUD (e.g. Exploration/Nearby). They
 -- stay the handler until they close themselves or the game opens a screen of its own (the next
 -- widget change replaces them).
@@ -133,7 +173,7 @@ function Router.OpenModScreen(handler)
         Log.Guard("replaced mod screen", function() replaced:OnReplaced() end)
     end
     Router.handler = handler
-    below = {}
+    dropBelow()
     Log.Guard("open mod screen", function() handler:Open() end)
 end
 

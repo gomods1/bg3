@@ -17,6 +17,7 @@ local Speech = Ext.Require("Core/Speech.lua")
 local Strings = Ext.Require("Core/Strings.lua")
 local ListScreen = Ext.Require("Screens/ListScreen.lua")
 local PlaceList = Ext.Require("Exploration/PlaceList.lua")
+local Threads = Ext.Require("Core/Threads.lua")
 
 local L = Strings.Get
 
@@ -43,6 +44,7 @@ local function stateWords(e)
         parts[#parts + 1] = L(e.door.opened and "state_open" or "state_closed")
     end
     if e.category == "trap" then parts[#parts + 1] = L("kind_trap") end
+    if e.category ~= "character" and e.uuid and Interactables.BuriedUnder(e.uuid) then parts[#parts + 1] = L("state_buried") end
     local info = e.category ~= "door" and e.category ~= "character" and e.uuid and Items.WorldInfo(e.uuid)
     if info and info.locked then parts[#parts + 1] = L("state_locked") end
     if CONTAINER_STATES[e.containerState or ""] then parts[#parts + 1] = L(CONTAINER_STATES[e.containerState]) end
@@ -52,7 +54,7 @@ end
 
 -- After using a door, say what the click did once it had time to move.
 local function announceDoor(e)
-    Ext.Timer.WaitForRealtime(DOOR_SETTLE_MS, function()
+    Threads.After(DOOR_SETTLE_MS, function()
         Doors.States({ e.uuid }, function(states)
             local st = states[e.uuid]
             if st then Speech.Say(Strings.List({ e.name, L(st.opened and "state_open" or "state_closed") })) end
@@ -120,7 +122,11 @@ end
 
 -- Collects the entries and calls onResult(entries) on a later frame.
 function Nearby.Gather(onResult)
-    Highlights.Read(function(entries)
+    Highlights.Read(function(highlighted)
+        local entries = {}
+        for _, e in ipairs(highlighted) do
+            if Interactables.OnStage(e.uuid) then entries[#entries + 1] = e end
+        end
         for _, e in ipairs(entries) do
             e.describeExtra = stateWords
             e.category = Interactables.Category(e.uuid)
@@ -179,6 +185,11 @@ local function groupedScenery(entries)
         elseif not seen[e.name or ""] then
             seen[e.name or ""] = true
             local g = setmetatable({}, { __index = e })
+            -- Ctrl+D says where the others are (PlaceList).
+            g.first, g.members = e, {}
+            for _, m in ipairs(entries) do
+                if m.category == "other" and m.name == e.name then g.members[#g.members + 1] = m end
+            end
             g.describeExtra = function(x)
                 return Strings.List({ e.describeExtra and e.describeExtra(e), L("nearby_group_more", { n = n - 1 }) })
             end

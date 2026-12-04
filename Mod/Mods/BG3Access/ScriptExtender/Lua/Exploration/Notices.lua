@@ -15,6 +15,8 @@ local Strings = Ext.Require("Core/Strings.lua")
 local Hotbar = Ext.Require("Game/Hotbar.lua")
 local Bridge = Ext.Require("Core/Bridge.lua")
 local Poll = Ext.Require("Core/Poll.lua")
+local Recent = Ext.Require("Core/Recent.lua")
+local Buffers = Ext.Require("Core/Buffers.lua")
 
 local L = Strings.Get
 
@@ -28,6 +30,7 @@ local AREA_BANNER_MS = 30000
 
 local lastKey, lastArea, lastLevelUps = nil, nil, ""
 local sideTutorials = {} -- keys of the side tutorials already shown
+local tutorialsSaid = Recent.New(20 * 60 * 1000) -- side tutorials spoken lately (by key)
 local started = false
 local settleUntil = 0
 -- The view model is refilled a moment after a load: the save's last banner ("¡Guardado rápido
@@ -140,7 +143,11 @@ local function poll()
             if #t.texts > 0 then
                 local parts = { table.unpack(t.texts) }
                 parts[#parts + 1] = TutorialHints.For(t.name)
-                Speech.Event(Strings.Sentences(parts))
+                local text = Strings.Sentences(parts)
+                -- The game shows some again and again (the item context menu's, 25 to 34 times a
+                -- session, after every context menu the mod opens): said again only after a while,
+                -- always kept in the events history.
+                if tutorialsSaid:Take(t.key) then Buffers.Add("events", text) else Speech.Event(text) end
             end
         end
     end

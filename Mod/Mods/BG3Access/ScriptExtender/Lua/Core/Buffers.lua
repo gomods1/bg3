@@ -3,13 +3,14 @@
 --   events    everything the mod announced unasked (turns, combat start/end, switches...), and
 --             every line of the other buffers;
 --   combat    the game's combat log lines;
---   dialogue  the conversation so far (cleared when a new one starts).
+--   dialogue  the conversation so far (cleared when a new one starts);
+--   scenes    the descriptions of what is seen: cinematic scenes, films, pictures (Describe/).
 -- Speech.Event(text, buffer) speaks a line and records it.
 local Buffers = {}
 
 local MAX_LINES = 300
 
-Buffers.ORDER = { "events", "combat", "dialogue" }
+Buffers.ORDER = { "events", "combat", "dialogue", "scenes" }
 
 local lines = {}  -- name -> { newest first }
 local serial = {} -- name -> number of lines ever added (screens notice new content)

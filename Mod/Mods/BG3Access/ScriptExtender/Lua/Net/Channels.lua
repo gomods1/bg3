@@ -1,6 +1,8 @@
 -- Client <-> server channels (SE NetChannel API, verified present in SE v32). Required by both
 -- bootstraps so each side registers the same names. The server half answers read-only queries
 -- about game state that only the server knows (Server/Queries); it never acts for the player.
+local Threads = Ext.Require("Core/Threads.lua")
+
 local Channels = {}
 
 -- Door states: request { uuids = { uuid, ... } } -> reply { [uuid] = { opened = bool, locked = bool } }
@@ -35,5 +37,22 @@ Channels.Marks = Ext.Net.CreateChannel(ModuleUUID, "BG3Access_Marks")
 -- request { character = uuid } -> reply { signposts = { { uuid, text, position } } } on its level
 Channels.RememberSignpost = Ext.Net.CreateChannel(ModuleUUID, "BG3Access_RememberSignpost")
 Channels.Signposts = Ext.Net.CreateChannel(ModuleUUID, "BG3Access_Signposts")
+
+-- Dialogue scenes (Server/Scenes -> Describe/Scenes): broadcast when a dialogue the player watches
+-- moves to another node: { inst = number, dialog = "<dialog file name>", node = "<node uuid>" };
+-- { inst, ended = true } when it ends.
+Channels.SceneNode = Ext.Net.CreateChannel(ModuleUUID, "BG3Access_SceneNode")
+
+-- Hidden things found (Server/Discoveries -> Exploration/Discoveries), broadcast when a party
+-- member wins the game's hidden-item check: { finder = uuid, thing = uuid, buried = bool }.
+Channels.Found = Ext.Net.CreateChannel(ModuleUUID, "BG3Access_Found")
+
+-- Client: channel:RequestToServer(data, onReply) sent from the game thread (net sends are not safe
+-- from the UI thread) with onReply on the UI side (replies are read with the UI). See Core/Threads.
+function Channels.Ask(name, channel, data, onReply)
+    Threads.Main(name, function()
+        channel:RequestToServer(data, Threads.UiFn(name .. " reply", onReply))
+    end)
+end
 
 return Channels

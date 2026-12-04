@@ -5,6 +5,7 @@ local Ui = Ext.Require("Game/Ui.lua")
 local Doors = Ext.Require("Game/Doors.lua")
 local Dialogue = Ext.Require("Game/Dialogue.lua")
 local Timer = Ext.Require("Core/Timer.lua")
+local Threads = Ext.Require("Core/Threads.lua")
 
 local TravelWaits = {}
 
@@ -65,10 +66,10 @@ local function waitUntilStopped(onStopped, stoppedMs)
         if still >= (stoppedMs or STOPPED_MS) or elapsed >= SEGMENT_TIMEOUT_MS then
             onStopped()
         else
-            Ext.Timer.WaitForRealtime(POLL_MS, poll)
+            Threads.After(POLL_MS, poll)
         end
     end
-    Ext.Timer.WaitForRealtime(POLL_MS, poll)
+    Threads.After(POLL_MS, poll)
 end
 
 TravelWaits.AfterRemark = afterRemark

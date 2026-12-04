@@ -12,6 +12,7 @@ local Vm = Ext.Require("Game/Vm.lua")
 local Activate = Ext.Require("Game/Activate.lua")
 local Timer = Ext.Require("Core/Timer.lua")
 local Input = Ext.Require("Game/Input.lua")
+local Entities = Ext.Require("Game/Entities.lua")
 
 local ContextMenu = {}
 
@@ -62,6 +63,9 @@ function ContextMenu.Read(widgetName)
             title = Vm.Get(h, "IsTitle") == true,
             indented = Vm.Get(h, "IsIndented") == true,
             enabled = Vm.Get(h, "IsEnabled") ~= false,
+            -- false for Pickpocket and attacks on a neutral (the game shows them in red)
+            legal = Vm.Get(h, "IsLegal") ~= false,
+            actionType = Vm.Get(h, "TargetActionType"), -- 15 Pickpocket, 10 Talk, 22 Examine
         }
     end
     return out
@@ -91,15 +95,68 @@ function ContextMenu.Click(widgetName, index, at, onDone)
     Activate.ClickListItem(function() return entryElements(openMenu(widgetName)) end, index, firstEntry(menu, at), onDone)
 end
 
--- The world context menu's first usable entry on thing uuid, chosen as a player does (a verified
--- right click, then a verified click on the entry). The entries arrive a few frames after the menu
--- opens. onDone(ok, reasonKey, entryText). Used where the game's plain click fails: the worg
--- pens' entrance from inside the Shattered Sanctum answered a left click with "No puedes llegar",
--- while its menu's "Usar (Tav)" walked Tav 120 m round and went in (2026-09-25).
 local WORLD_MENU = "WorldContextMenu"
 local ENTRIES_WAIT_MS, ENTRIES_POLL_MS = 2000, 100
-function ContextMenu.UseFirst(uuid, onDone)
+
+-- The uuid of the thing the open world menu belongs to, or nil. UIData.WorldContextMenu
+-- { Visible, EntityHandle, Placement } (WorldContextMenu.xaml); EntityHandle reads as a boxed
+-- string holding the entity handle as an integer (verified 2026-12-04: Tav's handle).
+function ContextMenu.WorldTarget()
+    local m = Vm.Get(Vm.Get(Vm.Get(Vm.WidgetDc(WORLD_MENU), "CurrentPlayer"), "UIData"), "WorldContextMenu")
+    if not m or Vm.Get(m, "Visible") ~= true then return nil end
+    local boxed = Vm.Get(m, "EntityHandle")
+    local n = boxed and math.tointeger(tonumber(Vm.Get(boxed, "Str") or ""))
+    if not n then return nil end
+    local ok, uuid = pcall(function() return Ext.Entity.Get(Ext.Utils.IntegerToHandle(n)).Uuid.EntityUuid end)
+    return ok and uuid or nil
+end
+
+-- Opens the world menu of thing uuid by a verified right click, and checks whose menu opened: a
+-- party member walking in under the cursor during the click took it (Tav's "Ungroup" menu instead
+-- of Sharp-Eye Aggy's, goblin camp 2026-12-04). The wrong menu is closed and the click made once
+-- more. onDone(ok, reasonKey, fx, fy, detail) with the entries in place.
+local RETRY_MS = 600
+function ContextMenu.OpenWorld(uuid, onDone, tried)
     Activate.ContextClick(uuid, function(ok, reason, fx, fy)
+        if not ok then
+            onDone(false, reason)
+            return
+        end
+        local waited = 0
+        local function check()
+            local target = ContextMenu.WorldTarget()
+            if target and #ContextMenu.Read(WORLD_MENU) > 0 then
+                if target == uuid then
+                    onDone(true, nil, fx, fy)
+                    return
+                end
+                ContextMenu.Close(WORLD_MENU)
+                if tried then
+                    onDone(false, "reason_menu_on_other", nil, nil, { other = Entities.Name(target) or "?" })
+                else
+                    Timer.After(RETRY_MS, function() ContextMenu.OpenWorld(uuid, onDone, true) end)
+                end
+                return
+            end
+            waited = waited + ENTRIES_POLL_MS
+            if waited >= ENTRIES_WAIT_MS then
+                ContextMenu.Close(WORLD_MENU)
+                onDone(false, "reason_menu_not_open")
+                return
+            end
+            Timer.After(ENTRIES_POLL_MS, check)
+        end
+        Timer.After(ENTRIES_POLL_MS, check)
+    end)
+end
+
+-- The world context menu's first usable entry on thing uuid, chosen as a player does (a verified
+-- right click, then a verified click on the entry). onDone(ok, reasonKey, entryText). Used where
+-- the game's plain click fails: the worg pens' entrance from inside the Shattered Sanctum answered
+-- a left click with "No puedes llegar", while its menu's "Usar (Tav)" walked Tav 120 m round and
+-- went in (2026-09-25).
+function ContextMenu.UseFirst(uuid, onDone)
+    ContextMenu.OpenWorld(uuid, function(ok, reason, fx, fy)
         if not ok then
             onDone(false, reason)
             return

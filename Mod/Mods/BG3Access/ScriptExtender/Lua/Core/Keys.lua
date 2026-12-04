@@ -6,7 +6,14 @@
 --  1. global actions (Keys.Action): named, bound to combos from the config ("CTRL+R");
 --  2. the screen router (Keys.Router): the handler in front gets every other press as a combo
 --     string ("DOWN", "SHIFT+TAB") and returns true when it used it.
+-- Global actions and the observer run through Threads.Ui (they read the UI; see Core/Threads).
+-- Router keys: whether a key is swallowed must be decided inside KeyInput, but the handlers read
+-- the UI. So Keys.Claims(combo) decides from Lua state alone (Router.Claims: the HUD claims Space,
+-- any other screen every key but bare modifiers), the key is swallowed, the handler runs on the UI
+-- side, and a key it declines is given back to the game with Ext.Input.InjectKeyPress (as a tap).
+-- Config input.deferRouterKeys = false keeps the older direct call (the handler inside KeyInput).
 local Log = Ext.Require("Core/Log.lua")
+local Threads = Ext.Require("Core/Threads.lua")
 local Bridge = Ext.Require("Core/Bridge.lua")
 local Config = Ext.Require("Core/Config.lua")
 
@@ -22,6 +29,24 @@ local actions = {}  -- id -> fn
 local order = {}    -- ids in registration order (help lists them in this order)
 local bindings = {} -- combo -> id
 local claimed = {}  -- scancode name -> true while a claimed press is held (its release is swallowed too)
+
+Keys.Claims = nil -- function(combo) -> true when the router will take the key (decided without the UI)
+
+-- Bare modifiers always reach the game (Shift held splits stacks, Alt held highlights).
+local MODIFIER_KEYS = { LCTRL = true, RCTRL = true, LSHIFT = true, RSHIFT = true, LALT = true, RALT = true, LGUI = true, RGUI = true }
+
+-- SE's SDLKeyModifier flags for a combo's modifiers ("CTRL+SHIFT+TAB" -> { "LCtrl", "LShift" }), or nil.
+function Keys.InjectModifiers(combo)
+    local out = {}
+    if combo:find("CTRL+", 1, true) then out[#out + 1] = "LCtrl" end
+    if combo:find("SHIFT+", 1, true) then out[#out + 1] = "LShift" end
+    if combo:find("ALT+", 1, true) then out[#out + 1] = "LAlt" end
+    return #out > 0 and out or nil
+end
+
+local function deferred()
+    return Keys.Claims ~= nil and Config.Get("input.deferRouterKeys") ~= false and Ext.UI ~= nil and Ext.UI.Defer ~= nil
+end
 
 -- Normalized combo: modifiers in the order CTRL, SHIFT, ALT, then the SDL scancode name.
 function Keys.Combo(key, mods)
@@ -95,10 +120,25 @@ local function onKey(e)
     if id then
         e:PreventAction()
         claimed[key] = true
-        if not e.Repeat then Log.Guard("key " .. combo .. " (" .. id .. ")", actions[id]) end
+        if not e.Repeat then Threads.Ui("key " .. combo .. " (" .. id .. ")", actions[id]) end
         return
     end
-    if Keys.Router then
+    if Keys.Router and deferred() then
+        if not MODIFIER_KEYS[key] and Keys.Claims(combo) then
+            e:PreventAction()
+            claimed[key] = true
+            local router, observer, isRepeat = Keys.Router, Keys.Observer, e.Repeat
+            Threads.Ui("key " .. combo, function()
+                local ok, handled = pcall(router, combo)
+                if not ok then Log.Error("router key " .. combo .. ": " .. tostring(handled)) end
+                if ok and handled then return end
+                -- Declined: the game gets the key after all.
+                Ext.Input.InjectKeyPress(key, Keys.InjectModifiers(combo))
+                if observer and not isRepeat then observer(combo) end
+            end)
+            return
+        end
+    elseif Keys.Router then
         local ok, handled = pcall(Keys.Router, combo)
         if ok and handled then
             e:PreventAction()
@@ -108,7 +148,10 @@ local function onKey(e)
             Log.Error("router key " .. combo .. ": " .. tostring(handled))
         end
     end
-    if Keys.Observer and not e.Repeat then Log.Guard("key observer " .. combo, Keys.Observer, combo) end
+    if Keys.Observer and not e.Repeat then
+        local observer = Keys.Observer
+        Threads.Ui("key observer " .. combo, function() observer(combo) end)
+    end
 end
 
 function Keys.Start()

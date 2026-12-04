@@ -16,6 +16,7 @@ local CombatNarrator = Ext.Require("Combat/Narrator.lua")
 local Timers = Ext.Require("Exploration/Timers.lua")
 local Notices = Ext.Require("Exploration/Notices.lua")
 local Stealth = Ext.Require("Exploration/Stealth.lua")
+local DescribeScenes = Ext.Require("Describe/Scenes.lua")
 
 BG3Access = BG3Access or {}
 BG3Access.Debug = true -- the release build script sets this to false
@@ -31,6 +32,7 @@ if not Gate.Check() then Speech.Say(Strings.Get("untested_version")) end
 -- Commands and the mod menu (Setup/Commands), then input and screens.
 SetupCommands.Register()
 Keys.Router = Router.OnKey
+Keys.Claims = Router.Claims
 Keys.Start()
 Router.Start()
 CombatTracker.Start()
@@ -38,14 +40,28 @@ CombatNarrator.Start()
 Timers.Start()
 Notices.Start()
 Stealth.Start()
+Ext.Require("Exploration/Discoveries.lua").Start()
+Ext.Require("Exploration/Harm.lua").Start()
+Ext.Require("Combat/Vitals.lua").Start()
+Ext.Require("Exploration/Subtitles.lua").Start()
+Ext.Require("Exploration/Arrivals.lua").Start()
+DescribeScenes.Start()
+Router.WatchOpen(Ext.Require("Describe/Pictures.lua").OnOpen)
+Router.WatchOpen(Ext.Require("Describe/Video.lua").NoteScreen)
 
 -- Modules reachable from the dev channel (Ext.Require only works from mod files).
 BG3Access.Config = Config
 BG3Access.Strings = Strings
 BG3Access.Speech = Speech
+BG3Access.Aim = Ext.Require("Game/Aim.lua") -- experimental (dev channel only for now)
+BG3Access.Discoveries = Ext.Require("Exploration/Discoveries.lua")
+BG3Access.Sonar = Ext.Require("Exploration/Sonar.lua")
 BG3Access.Bridge = Bridge
 BG3Access.Keys = Keys
 BG3Access.Router = Router
+BG3Access.DescribeScenes = DescribeScenes
+BG3Access.Describer = Ext.Require("Describe/Describer.lua")
+BG3Access.DescribeData = Ext.Require("Describe/Data.lua")
 BG3Access.Ui = Ext.Require("Game/Ui.lua")
 BG3Access.Vm = Ext.Require("Game/Vm.lua")
 BG3Access.Activate = Ext.Require("Game/Activate.lua")

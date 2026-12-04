@@ -31,6 +31,19 @@ function Player.SelectedCharacter()
     return Vm.Get(Player.Current(), "SelectedCharacter")
 end
 
+-- How many illithid powers the controlled character has taken: PlayerCharacterProperties
+-- .TadpolePowers lists the whole tree (26 at the nautiloid start); a taken one has State "Active"
+-- (TadpoleTemplates.xaml: Hidden = locked, Disabled, Enabled = can be taken, Active; verified
+-- 2026-11-30: 16 Disabled, 10 Hidden, none Active).
+function Player.ActiveTadpolePowers()
+    local props = Vm.Get(Player.SelectedCharacter(), "PlayerCharacterProperties")
+    local n = 0
+    for _, p in ipairs(Vm.List(props, "TadpolePowers")) do
+        if (Vm.Enum(p, "State") or tostring(Vm.Get(p, "State") or "")) == "Active" then n = n + 1 end
+    end
+    return n
+end
+
 -- Names of the party members (AssignedCharacters), as a set: { [name] = true }.
 -- The party's chains as the portraits show them: { { names } }, one list per group of characters
 -- who move together (CurrentPlayer.PartyGroups[].Characters; one group while all are chained;

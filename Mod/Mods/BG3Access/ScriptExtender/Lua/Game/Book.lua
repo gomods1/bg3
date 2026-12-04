@@ -10,7 +10,21 @@ local Book = {}
 
 Book.Widget = "Book"
 
--- { title, paragraphs = { text } } or nil when no book is open.
+-- The pictures of a newspaper issue (the Baldur's Mouth Gazette, act 3 and the epilogue): DC
+-- Edition > 0, IllustrationNames[1/2].Line = the picture's file stem (top, bottom), from
+-- BookTemplates.xaml GazetteTemplate (tools/scenes/IMAGES.md; **not yet seen in game**).
+local function pictures(dc)
+    local out = {}
+    if (tonumber(Vm.Get(dc, "Edition")) or 0) <= 0 then return out end
+    for _, it in ipairs(Vm.List(dc, "IllustrationNames")) do
+        local line = Vm.Get(it, "Line")
+        local stem = line and tostring(line):match("([^/\\]+)$")
+        if stem and stem ~= "" then out[#out + 1] = (stem:gsub("%.%a+$", "")) end
+    end
+    return out
+end
+
+-- { title, paragraphs = { text }, pictures = { file stem } } or nil when no book is open.
 function Book.Read()
     local dc = Vm.WidgetDc(Book.Widget)
     if not dc then return nil end
@@ -20,7 +34,7 @@ function Book.Read()
         local p = Text.Clean(line)
         if p then paragraphs[#paragraphs + 1] = p end
     end
-    return { title = Vm.Text(Vm.Get(dc, "SourceItem"), "Name"), paragraphs = paragraphs }
+    return { title = Vm.Text(Vm.Get(dc, "SourceItem"), "Name"), paragraphs = paragraphs, pictures = pictures(dc) }
 end
 
 return Book

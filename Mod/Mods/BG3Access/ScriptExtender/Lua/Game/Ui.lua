@@ -49,6 +49,28 @@ function Ui.FindByName(root, name)
     return nil
 end
 
+-- The pictures under root: { { el, source = "<file stem>", opacity } } for every element whose
+-- local Source is a bitmap with a file name (BitmapImage.UriSource "pack://.../Name.png" ->
+-- "Name"). Verified 2026-11-30 on the loading screen's ls.LSImageSequence: Source reads locally
+-- and src.UriSource is "/Core;component/Assets/LoadingScreen/<name>.png". opacity is the local
+-- value only (animated fades read as their base value).
+function Ui.Images(root, out)
+    out = out or {}
+    if root == nil then return out end
+    local src = Ui.Prop(root, "Source")
+    if src then
+        local uri
+        pcall(function() uri = src.UriSource end)
+        if uri == nil then pcall(function() uri = src:GetProperty("UriSource") end) end
+        local stem = uri and tostring(uri):match("([^/\\]+)%.%a+$")
+        if stem then
+            out[#out + 1] = { el = root, source = stem, opacity = tonumber(Ui.Prop(root, "Opacity")) or 1 }
+        end
+    end
+    for _, c in ipairs(Ui.Kids(root)) do Ui.Images(c, out) end
+    return out
+end
+
 -- Every element named name under root, in visual order (for item templates: one per item, in the
 -- order their panel lays them out).
 function Ui.FindAllByName(root, name, out)

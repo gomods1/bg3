@@ -6,6 +6,7 @@
 -- the portraits' own command; verified for Travel's reselection of its walker); the combat tracker
 -- then says "Now Gale" (or the status line in combat) at once. Ctrl+D reads the full status line.
 local Player = Ext.Require("Game/Player.lua")
+local Details = Ext.Require("Exploration/Details.lua")
 local Characters = Ext.Require("Game/Characters.lua")
 local Entities = Ext.Require("Game/Entities.lua")
 local Combat = Ext.Require("Game/Combat.lua")
@@ -71,10 +72,8 @@ function Party:Build()
         out[#out + 1] = Controls.Item({
             kind = "button",
             describe = function() return describe(i) end,
-            details = function()
-                local s = Characters.Snapshot(Player.MemberVm(uuid))
-                return s and Words.Status(s) or nil
-            end,
+            -- Ctrl+D: everything about the member, its resources included (Exploration/Details).
+            detailsAsync = function(done) Details.Get({ uuid = uuid }, done) end,
             activate = function() self:Control(i) end,
         })
     end

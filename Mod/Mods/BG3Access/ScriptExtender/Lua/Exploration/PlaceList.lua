@@ -20,6 +20,7 @@ local Camera = Ext.Require("Game/Camera.lua")
 local Items = Ext.Require("Game/Items.lua")
 local Signposts = Ext.Require("Game/Signposts.lua")
 local ItemWords = Ext.Require("Screens/ItemWords.lua")
+local Details = Ext.Require("Exploration/Details.lua")
 local ContextMenuList = Ext.Require("Screens/ContextMenuList.lua")
 local ContextMenu = Ext.Require("Game/ContextMenu.lua")
 local Preview = Ext.Require("Game/Preview.lua")
@@ -200,6 +201,11 @@ function PlaceList:Use(e)
         self:MoveToward(e)
         return
     end
+    if e.uuid and Travel.TargetUuid() == e.uuid then
+        -- Enter again while going there: say so instead of starting over.
+        Speech.Say(L("still_going_to", { name = e.name or "?" }), { interrupt = true })
+        return
+    end
     Speech.Say(L("going_to", { name = e.name or "?" }), { interrupt = true })
     local retried = false
     local done
@@ -268,9 +274,13 @@ local STEP_AWAY_NEAR = 1.8 -- meters: closer, the character's body can hide the 
 function PlaceList:EntryActions(e)
     local stepped, turned = false, false
     local function open()
-        Activate.ContextClick(e.uuid, function(ok, reason, fx, fy)
+        ContextMenu.OpenWorld(e.uuid, function(ok, reason, fx, fy, detail)
             local me, p = Entities.Position(Entities.Controlled()), entryPosition(e)
             local near = me and p and Entities.Distance(me, p) < STEP_AWAY_NEAR
+            if not ok and reason == "reason_menu_on_other" then
+                Speech.Say(L("could_not_activate", { label = e.name or "?", reason = L(reason, detail) }), { interrupt = true })
+                return
+            end
             if not ok and near and not stepped then
                 -- Under the character's feet (a dirt mound 1 m ahead of Tav, the Blighted
                 -- Village): a step away first, once.
@@ -316,6 +326,23 @@ function PlaceList:Commands()
     return { { label = L("item_actions", { name = e.name or "?" }), run = function() self:EntryActions(e) end } }
 end
 
+local groupWords
+-- Where the other members of a grouped entry are ("and 8 more": Nearby's repeated scenery).
+groupWords = function(e)
+    if not e.members or #e.members < 2 then return nil end
+    local here = Entities.Position(Entities.Controlled())
+    local where = {}
+    for _, m in ipairs(e.members) do
+        if m ~= e.first then
+            local p = entryPosition(m)
+            local d = here and p and Entities.Distance(here, p)
+            if d then where[#where + 1] = L("details_other_at", { n = math.floor(d + 0.5), dir = Direction.Words(here, p) }) end
+        end
+    end
+    if #where == 0 then return nil end
+    return L("details_others", { list = Strings.List(where) })
+end
+
 function PlaceList:Build()
     local out = {}
     for _, e in ipairs(self.entries) do
@@ -323,9 +350,12 @@ function PlaceList:Build()
             kind = "button",
             describe = function() return PlaceList.Describe(e) end,
             activate = function() self:Use(e) end,
-            details = function()
-                if e.details then return e.details(e) end
-                return e.uuid and ItemWords.WorldDetails(Items.WorldInfo(e.uuid))
+            -- Ctrl+D: the entry's own words (a quest's objective), then what Exploration/Details
+            -- knows of the thing, character or spot, then where the rest of a group lie.
+            detailsAsync = function(done)
+                Details.Get({ uuid = e.uuid, position = e.position }, function(text)
+                    done(Strings.Sentences({ e.details and e.details(e) or nil, text, groupWords(e) }))
+                end)
             end,
         })
         control.entry = e

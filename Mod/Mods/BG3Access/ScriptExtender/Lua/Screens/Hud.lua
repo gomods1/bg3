@@ -89,6 +89,18 @@ function Hud:Tick()
     end
 end
 
+-- OnDetails(): Ctrl+D in game, everything about the controlled character; set by
+-- Setup/Commands (Exploration/Details, which the HUD cannot require: a require cycle).
+Hud.OnDetails = nil
+
+function Hud:Details()
+    if Hud.OnDetails then
+        Hud.OnDetails()
+    else
+        Speech.Say(L("no_details"), { interrupt = true })
+    end
+end
+
 -- Ctrl+R in game: the controlled character's status.
 function Hud:ReadAll()
     local me = Characters.Snapshot(Player.SelectedCharacter())
@@ -107,6 +119,12 @@ local function leftOver()
         if MAIN_RESOURCES[r.id or ""] and (r.value or 0) > 0 then out[#out + 1] = r.name or r.id end
     end
     return out
+end
+
+-- On the HUD only Space is the mod's (the end-turn confirmation): every other key is the game's
+-- and stays untouched (held camera keys, Alt for highlights).
+function Hud:Claims(combo)
+    return combo == "SPACE"
 end
 
 function Hud:OnKey(combo)

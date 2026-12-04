@@ -16,6 +16,7 @@ local SafeRoute = Ext.Require("Game/SafeRoute.lua")
 local Camera = Ext.Require("Game/Camera.lua")
 local Ui = Ext.Require("Game/Ui.lua")
 local Combat = Ext.Require("Game/Combat.lua")
+local Hotbar = Ext.Require("Game/Hotbar.lua")
 local Player = Ext.Require("Game/Player.lua")
 local Clicks = Ext.Require("Exploration/TravelClicks.lua")
 local Waits = Ext.Require("Exploration/TravelWaits.lua")
@@ -316,7 +317,7 @@ local function follow(trip, onDone)
     -- keeps a margin around companions): then the walker is selected again, as a portrait click
     -- would, before the next step.
     local walker = Entities.Controlled()
-    local myTrip = {}
+    local myTrip = { uuid = trip.uuid }
     currentTrip = myTrip
     local bestLeft, noProgress = nil, 0
     local finish = onDone
@@ -465,6 +466,11 @@ function Travel.StepBack(onDone)
     end)
 end
 
+-- The uuid the trip under way heads for (Travel.Interact), or nil.
+function Travel.TargetUuid()
+    return currentTrip and currentTrip.uuid or nil
+end
+
 -- true while a trip is under way.
 function Travel.IsActive()
     return currentTrip ~= nil or searchStop ~= nil
@@ -497,11 +503,25 @@ end
 -- 55 m away, inside the grove's upper level, 2026-09-24); the walk heads there until it loads.
 function Travel.Interact(uuid, onDone, knownPosition)
     local steppedBack, turned = false, false
+    -- The hover on a living character outside the party previews an attack (UIData.ActiveSlot,
+    -- as for an armed action) when a click would attack them: then no click (a sighted player
+    -- sees the sword cursor; the goblin checkpoint fights of 2026-12-03 started by attacks).
+    local function notAnAttack()
+        if not Entities.IsCharacter(uuid) or Entities.IsPartyMember(uuid) or Entities.IsDead(uuid) then return true end
+        return Hotbar.ArmedAction() == nil or Combat.Current() ~= nil
+    end
     local function click(cb)
         Activate.WorldClick(uuid, function(ok, reason)
+            if reason == "reason_would_attack" then
+                cb(true, false, reason)
+                return
+            end
             local me, target = Entities.Position(Entities.Controlled()), Entities.Position(uuid)
             if not ok and not turned and me and target and Entities.Distance(me, target) < TURN_NEAR
                 and (reason == "reason_offscreen" or reason == "reason_no_cursor") then
+                -- Say it: the turns and steps that follow take seconds, and silence made the player
+                -- press Enter again, restarting it (a buried chest, 2026-12-03).
+                Speech.Say(Strings.Get("looking_for", { name = Entities.Name(uuid) or "?" }))
                 -- A target this close is hidden by the view, not by distance: turn the camera
                 -- toward it first (Gale 2 m behind Tav: walking toward a companion who follows
                 -- took 100 s of steps and camera turns, 2026-09-24).
@@ -525,7 +545,7 @@ function Travel.Interact(uuid, onDone, knownPosition)
             end
             -- Off screen or hidden behind something: walk closer first.
             cb(ok or reason == "reason_gone", ok, reason)
-        end)
+        end, nil, notAnAttack)
     end
     -- At the known position the client loads the target a moment later (Arron: gone on arrival,
     -- loaded 1.3 m away when looked again): wait for it before giving up.

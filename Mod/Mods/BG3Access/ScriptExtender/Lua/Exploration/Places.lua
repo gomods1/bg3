@@ -4,6 +4,7 @@
 -- inside it) and stops once inside. A blind player's way back to somewhere seen before, which the
 -- map offers a sighted player.
 local Places = Ext.Require("Game/Places.lua")
+local Details = Ext.Require("Exploration/Details.lua")
 local Notification = Ext.Require("Game/Notification.lua")
 local Entities = Ext.Require("Game/Entities.lua")
 local Travel = Ext.Require("Exploration/Travel.lua")
@@ -59,6 +60,8 @@ function PlacesScreen:Build()
         out[#out + 1] = Controls.Item({
             kind = "button",
             describe = function() return line(place, Entities.Position(Entities.Controlled())) end,
+            -- Ctrl+D: the way there and what is around where the party came in.
+            detailsAsync = function(done) Details.Get({ position = place.position }, done) end,
             activate = function() self:Walk(place) end,
         })
     end

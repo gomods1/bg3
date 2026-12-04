@@ -68,6 +68,10 @@ local function poll()
         elseif not seen and #list > 0 then
             -- Sneaking starts in sight: say who sees it at once.
             Speech.Event(L("seen_by", { names = names(list) }))
+        elseif not seen then
+            -- Hidden from everyone: the game's log may say nothing (no Hiding check rolled when
+            -- nobody was looking, behind the sleeping Sharp-Eye Raagg, 2026-12-04).
+            Speech.Event(L("hiding_unseen"))
         end
         seen = now
     end)

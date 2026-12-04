@@ -189,6 +189,47 @@ end
 -- The ground's material ("Grass", "Gravel", "WaterDeep"...) at the walkable height nearest p, or
 -- nil (Ext.Level.GetTileDebugInfo Material; verified 2026-09-24 near the chapel: Stone terrace,
 -- Gravel and Dirt road, Sand and WaterDeep of the beach, Grass).
+-- Whether p is under a roof: "inside" when a ray straight up hits something over all or all but
+-- one of five points (p and 8 m round it), "outside" when over none, "covered" in between (a porch,
+-- tree crowns), nil when rays cannot be cast. Ext.Level.RaycastAny with physics type 1 (types 2
+-- and 3 are refused); verified 2026-11-30: the chapel refectory's vault 7.5 m above the feet
+-- (all five hit); the Sunlit Wetlands under trees: three of five.
+local SKY_SAMPLES = { { 0, 0 }, { 8, 0 }, { -8, 0 }, { 0, 8 }, { 0, -8 } }
+function Paths.Shelter(p)
+    local hits, tried = 0, 0
+    for _, d in ipairs(SKY_SAMPLES) do
+        local from = { p[1] + d[1], p[2] + 2.5, p[3] + d[2] }
+        local ok, hit = pcall(Ext.Level.RaycastAny, from, { from[1], from[2] + 40, from[3] }, 1, 0xffffffff, 0, -1)
+        if ok then
+            tried = tried + 1
+            if hit then hits = hits + 1 end
+        end
+    end
+    if tried == 0 then return nil end
+    if hits >= tried - 1 then return "inside" end
+    if hits == 0 then return "outside" end
+    return "covered"
+end
+
+-- Surface types on the ground and in the air round p (a grid of step meters within radius):
+-- { [type name] = tiles }, e.g. { Blood = 7 }.
+function Paths.SurfacesAround(p, radius, step)
+    local counts = {}
+    for dx = -radius, radius, step do
+        for dz = -radius, radius, step do
+            if dx * dx + dz * dz <= radius * radius then
+                local ok, t = pcall(Ext.Level.GetTileDebugInfo, { p[1] + dx, p[2], p[3] + dz })
+                if ok and t then
+                    for _, s in ipairs({ tostring(t.GroundSurface), tostring(t.CloudSurface) }) do
+                        if s ~= "" and s ~= "None" then counts[s] = (counts[s] or 0) + 1 end
+                    end
+                end
+            end
+        end
+    end
+    return counts
+end
+
 function Paths.MaterialAt(p)
     local q = Paths.Snap(p)
     local ok, t = pcall(Ext.Level.GetTileDebugInfo, { q[1], q[2], q[3] })

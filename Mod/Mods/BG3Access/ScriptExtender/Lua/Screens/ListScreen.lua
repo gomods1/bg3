@@ -265,6 +265,10 @@ end
 -- Details key: the current control's longer description.
 function ListScreen:Details()
     local c = self:Current()
+    if c and c.DetailsAsync then
+        c.DetailsAsync(function(text) Speech.Say(text or L("no_details"), { interrupt = true }) end)
+        return
+    end
     local d = c and c.Details and c.Details()
     Speech.Say(d or L("no_details"), { interrupt = true })
 end

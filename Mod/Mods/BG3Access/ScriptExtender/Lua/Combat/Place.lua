@@ -27,6 +27,7 @@ local Timer = Ext.Require("Core/Timer.lua")
 local Hud = Ext.Require("Screens/Hud.lua")
 local Paths = Ext.Require("Game/Paths.lua")
 local TravelClicks = Ext.Require("Exploration/TravelClicks.lua")
+local Threads = Ext.Require("Core/Threads.lua")
 local SurfaceName = TravelClicks.SurfaceName
 
 local L = Strings.Get
@@ -147,7 +148,7 @@ function Place:Aim(onDone)
             return
         end
         Bridge.Send(string.format("mouse move %.4f %.4f", fx, fy))
-        Ext.Timer.WaitForRealtime(PREVIEW_SETTLE_MS, function()
+        Threads.After(PREVIEW_SETTLE_MS, function()
             if self.seq ~= seq then return end
             if Ui.WidgetUnderPointer() then
                 onDone(false, "reason_no_cursor")

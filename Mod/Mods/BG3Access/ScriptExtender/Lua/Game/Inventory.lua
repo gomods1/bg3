@@ -78,10 +78,21 @@ end
 
 local function dc() return Vm.WidgetDc(Inventory.Widget) end
 
--- Uses the item in inventory slot i as a double click does (equip, drink, read...). Returns ok.
-function Inventory.Use(i)
-    local slot = slotObjects()[i]
-    local item = slot and Vm.Get(slot, "Object")
+-- Uses an inventory item as a double click does (equip, drink, read...). Returns ok.
+-- i: its slot when the list was read; uuid: the item, checked against that slot and searched
+-- for when the inventory changed since (a pickup, a used-up stack: the index alone could drink
+-- or equip the wrong item).
+function Inventory.Use(i, uuid)
+    local slots = slotObjects()
+    local function itemIn(slot) return slot and Vm.Get(slot, "Object") end
+    local item = itemIn(slots[i])
+    if uuid and not (item and Vm.Get(item, "EntityUUID") == uuid) then
+        item = nil
+        for _, slot in ipairs(slots) do
+            local o = itemIn(slot)
+            if o and Vm.Get(o, "EntityUUID") == uuid then item = o break end
+        end
+    end
     if not item then return false end
     return Vm.Run(dc(), "UseGameObject", item)
 end

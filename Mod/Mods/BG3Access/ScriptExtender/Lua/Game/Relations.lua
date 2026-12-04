@@ -15,7 +15,7 @@ function Relations.Fetch(uuids, onDone)
         onDone()
         return
     end
-    Channels.Relations:RequestToServer({ uuids = uuids, to = Entities.Controlled() }, function(reply)
+    Channels.Ask("Relations", Channels.Relations, { uuids = uuids, to = Entities.Controlled() }, function(reply)
         for u, r in pairs(reply or {}) do known[u] = r end
         onDone()
     end)
