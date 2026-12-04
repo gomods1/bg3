@@ -22,6 +22,8 @@ local ItemWords = Ext.Require("Screens/ItemWords.lua")
 local Words = Ext.Require("Combat/Words.lua")
 local Surroundings = Ext.Require("Exploration/Surroundings.lua")
 local Strings = Ext.Require("Core/Strings.lua")
+local Channels = Ext.Require("Net/Channels.lua")
+local Loca = Ext.Require("Game/Loca.lua")
 
 local L = Strings.Get
 
@@ -39,25 +41,48 @@ local function relationOf(uuid)
     return Relations.Of(uuid)
 end
 
+local serverInfo = {} -- uuid -> CharacterInfo from the server (characters the client holds as visuals)
+
 local function characterText(uuid)
     local extra = nil
     if Entities.IsPartyMember(uuid) then
-        local s = Characters.Snapshot(Player.MemberVm(uuid))
-        extra = s and Words.Status(s) or nil
+        -- What the party member has left, its background, and how it feels about the others
+        -- (the character panel's approval: "Tav 14, Relationship is neutral...").
+        local vm = Player.MemberVm(uuid)
+        local s = Characters.Snapshot(vm)
+        local sheet = Characters.Sheet(vm)
+        local parts = { s and Words.Resources(s) or false }
+        if sheet and sheet.background then parts[#parts + 1] = L("sheet_background", { background = sheet.background }) end
+        for _, a in ipairs(sheet and sheet.approvals or {}) do
+            parts[#parts + 1] = Strings.Sentences({ L("sheet_approval", { name = a.name or "?", rating = a.rating or 0 }), a.description })
+        end
+        extra = Strings.Sentences(parts)
     end
-    return CharacterWords.Details(CharacterInfo.Read(uuid), relationOf(uuid), extra)
+    -- The controlled character's own relation ("party") says nothing.
+    local relation = uuid ~= Entities.Controlled() and relationOf(uuid) or nil
+    return CharacterWords.Details(CharacterInfo.Read(uuid) or serverInfo[uuid], relation, extra)
 end
 
 local function itemText(uuid)
     local info = Items.WorldInfo(uuid)
     local hp, maxHp = Entities.Health(uuid)
     local buried = Interactables.BuriedUnder and Interactables.BuriedUnder(uuid)
-    return Strings.Sentences({
-        ItemWords.Stats(uuid),
-        ItemWords.WorldDetails(info),
-        hp and maxHp and maxHp > 0 and L("item_hit_points", { value = hp, max = maxHp }) or nil,
+    local rarity = info and info.rarity and info.rarity ~= "Common" and Loca.Enum("RarityNameStyle", info.rarity)
+    -- First sentence: the name with its rarity, value, weight, lock and hit points (a sentence
+    -- of its own begins with the name: the game's words are not changed in case).
+    local head = Strings.List({
+        Entities.Name(uuid) or "?",
+        rarity or nil,
+        info and info.value and info.value > 0 and L("item_value", { gold = info.value }) or nil,
+        info and info.weight and info.weight > 0 and L("item_weight", { kg = info.weight }) or nil,
         info and info.locked and L("state_locked") or nil,
+        hp and maxHp and maxHp > 0 and L("item_hit_points", { value = hp, max = maxHp }) or nil,
         info and info.movable == false and L("item_fixed") or nil,
+    })
+    return Strings.Sentences({
+        head,
+        ItemWords.Stats(uuid),
+        info and info.description or nil,
         buried and L("item_buried_here", { name = Entities.Name(buried) or "?" }) or nil,
     })
 end
@@ -111,6 +136,14 @@ end
 -- onDone(text or nil).
 function Details.Get(target, onDone)
     local uuid = target.uuid
+    if uuid and Entities.IsCharacter(uuid) and not CharacterInfo.Loaded(uuid) and not target.serverAsked then
+        target.serverAsked = true
+        Channels.Ask("CharacterInfo", Channels.CharacterInfo, { uuid = uuid }, function(info)
+            if info and info.uuid then serverInfo[uuid] = info end
+            Details.Get(target, onDone)
+        end)
+        return
+    end
     if uuid and Entities.IsCharacter(uuid) and not Entities.IsPartyMember(uuid) and not Relations.Of(uuid) then
         Relations.Fetch({ uuid }, function() onDone(Details.Text(target)) end)
     elseif uuid and not Entities.IsCharacter(uuid) and not Items.WorldInfo(uuid) and Entities.Get(uuid) then

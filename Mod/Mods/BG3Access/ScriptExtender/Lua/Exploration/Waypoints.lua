@@ -19,7 +19,7 @@ end
 function Waypoints:Build()
     local out = {}
     for i, w in ipairs(Map.Waypoints()) do
-        out[#out + 1] = Controls.Button({
+        local button = Controls.Button({
             label = w.name,
             activate = function(done)
                 if Map.GoToWaypoint(i) then
@@ -30,6 +30,9 @@ function Waypoints:Build()
                 end
             end,
         })
+        -- Ctrl+D: the region the waypoint is in.
+        button.Details = function() return w.region and L("waypoint_region", { region = w.region }) or nil end
+        out[#out + 1] = button
     end
     if #out == 0 then out[1] = Controls.Text(L("waypoints_none")) end
     return out

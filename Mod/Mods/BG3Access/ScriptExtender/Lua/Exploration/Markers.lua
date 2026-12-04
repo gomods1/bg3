@@ -21,11 +21,19 @@ end
 
 -- Ctrl+D on a quest marker: its quests and their objectives ("Quest: Rescue the Druid Halsin.
 -- Find Halsin in the goblin camp...").
+-- The marker lists a quest view several times (Halsin's marker: each quest six times, 2026-12-04):
+-- each quest and objective is said once.
 local function questWords(e)
-    local out = {}
+    local out, said = {}, {}
+    local function add(text)
+        if text and not said[text] then
+            said[text] = true
+            out[#out + 1] = text
+        end
+    end
     for _, q in ipairs(e.quests or {}) do
-        out[#out + 1] = L("marker_quest", { title = Text.StripStop(q.title) })
-        for _, o in ipairs(q.objectives) do out[#out + 1] = o.text end
+        add(L("marker_quest", { title = Text.StripStop(q.title) }))
+        for _, o in ipairs(q.objectives) do add(o.text) end
     end
     return #out > 0 and Strings.Sentences(out) or nil
 end

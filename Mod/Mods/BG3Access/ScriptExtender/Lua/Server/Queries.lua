@@ -5,6 +5,7 @@
 -- a trap counts as found by the party while it is not invisible.
 local Channels = Ext.Require("Net/Channels.lua")
 local Log = Ext.Require("Core/Log.lua")
+local CharacterInfo = Ext.Require("Game/CharacterInfo.lua")
 
 local Queries = {}
 
@@ -69,6 +70,10 @@ function Queries.Start()
             out[uuid] = { sees = flag(Osi.CanSee, uuid, data.target), spotsSneakers = flag(Osi.CanSpotSneakers, uuid) }
         end
         return out
+    end)
+    Channels.CharacterInfo:SetRequestHandler(function(data)
+        local ok, info = pcall(CharacterInfo.ReadEntity, Ext.Entity.Get(data.uuid), data.uuid)
+        return ok and info or {}
     end)
     Log.Info("server queries registered")
 end

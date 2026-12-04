@@ -45,6 +45,21 @@ function Words.Combatant(s)
     return Strings.List(parts)
 end
 
+-- "Acción 1 of 1, ... Movement 9 of 9 meters" (what a party member has left), or nil.
+function Words.Resources(s)
+    local res = {}
+    for _, r in ipairs(s.resources) do
+        res[#res + 1] = L("resource", { name = r.name or r.id or "?", value = n(r.value), max = n(r.max) })
+    end
+    for _, sl in ipairs(s.slots or {}) do
+        res[#res + 1] = L("spell_slots", { level = sl.level or 0, value = n(sl.value), max = n(sl.max) })
+    end
+    if s.maxMovement and s.maxMovement > 0 then
+        res[#res + 1] = L("movement", { value = n(s.movement), max = n(s.maxMovement) })
+    end
+    return #res > 0 and Strings.List(res) or nil
+end
+
 -- "Tav, 14 of 14 HP. Acción 1 of 1, ... Movement 9 of 9 meters. Furia, 10 turns."
 function Words.Status(s)
     local res = {}

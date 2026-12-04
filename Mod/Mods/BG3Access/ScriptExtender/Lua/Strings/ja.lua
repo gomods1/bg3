@@ -590,6 +590,8 @@ return {
     char_vulnerable_nonmagical = "非魔法の{damage}に脆弱",
     char_ability = "{name} {value}",
     char_features = "特徴: {list}",
+    char_dead = "死亡",
+    char_resistances = "ダメージ: {list}",
     char_darkvision = "暗視{n}メートル",
     char_weight = "重さ{n}キロ",
     char_weight_one = "重さ{n}キロ",

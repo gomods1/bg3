@@ -577,6 +577,25 @@ Note: printing these logs through Python in Git Bash needs `sys.stdout.reconfigu
 - `Entities.Name` (DisplayName) read nil for Sharp-Eye Raagg 40 m away and his name once close:
   far characters can lack their name on the client.
 
+## Character and place details for Ctrl+D (verified 2026-12-04, Raagg and Tav, goblin camp)
+
+- Any character's entity: `Race.Race` -> `Ext.StaticData.Get(guid, "Race")` (DisplayName,
+  Description); `DisplayName.Title` (the hover card's second line, "Novice of the Absolute");
+  `EocLevel.Level`; `Health`; `Resistances.AC` and `.Resistances[1..14]` (ResistanceBoostFlags
+  per DamageType index - 1); `Stats.Abilities[2..7]` = Strength..Charisma; `ObjectSize.Size`
+  0 Tiny..5 Gargantuan; `Tag.Tags` -> static data "Tag" (FEMALE/MALE, HUMANOID, GOBLIN, GUARD);
+  `Classes.Classes[]` (zero uuids for monsters); `SightData.DarkvisionRange` is the real
+  darkvision (12 m; `Sight.DarkvisionRange` read 2 for Tav hiding); `Data.Weight` grams.
+- Gear: items in `InventoryOwner.Inventories[].InventoryContainer.Items` whose `Wielding.Owner`
+  is the character (worn armour too); camp outfit slots VanityBody/VanityBoots and Underwear are
+  also "wielded". Osiris `GetEquippedItem` returns nothing for goblins (works for Tav).
+- Map markers: `QuestViews[].Quest` is the journal's quest VM (Title, Objectives): Ctrl+D on a
+  quest marker says its quest and objectives.
+- `tests/lua/require_cycles_test.lua` checks the require graph statically (a cycle Hud ->
+  Details -> DescribePlace -> Explore -> Nearby -> PlaceList -> Place -> Hud overflowed).
+- `deploy.sync_loose()` copies the 56,000 description files only when missing or with
+  `descriptions=True` (`deploy.py --descriptions`): a full copy takes minutes.
+
 ## Trade facts (verified 2026-09-24, Arron)
 
 - Widget `Trade`: `TraderInventory.Slots[]`, `PartyCharacterInventories[]` (OwnerObject,

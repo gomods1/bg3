@@ -589,6 +589,8 @@ return {
     char_vulnerable_nonmagical = "易伤：非魔法{damage}",
     char_ability = "{name} {value}",
     char_features = "特性：{list}",
+    char_dead = "已死亡",
+    char_resistances = "伤害：{list}",
     char_darkvision = "黑暗视觉{n}米",
     char_weight = "重{n}公斤",
     char_weight_one = "重{n}公斤",

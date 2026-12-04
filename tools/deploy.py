@@ -116,20 +116,25 @@ def register_mod():
     print("  added BG3Access to modsettings.lsx")
 
 
-def sync_loose():
+def sync_loose(descriptions=False):
     r"""Dev only: loose copy under DataMods so Ext.Debug.Reset() (DeveloperMode) can reload Lua
     without restarting the game."""
     dst = os.path.join(GAME, "Data", "Mods", "BG3Access")
-    if os.path.exists(dst):
-        shutil.rmtree(dst)
+    scripts = os.path.join(dst, "ScriptExtender")
+    if os.path.exists(scripts):
+        shutil.rmtree(scripts)
     # Scripts only: a second meta.lsx next to the .pak's makes the game skip the module.
-    shutil.copytree(os.path.join(REPO, "Mod", "Mods", "BG3Access", "ScriptExtender"), os.path.join(dst, "ScriptExtender"))
+    shutil.copytree(os.path.join(REPO, "Mod", "Mods", "BG3Access", "ScriptExtender"), scripts)
     # The descriptions (Describe/Data reads Mods/BG3Access/Descriptions/... through the game's
     # file system): loose copies let new descriptions load without restarting (hypothesis that
-    # loose files override the .pak's, as for the scripts).
+    # loose files override the .pak's, as for the scripts). 56,000 files take minutes to copy:
+    # copied when missing, or again with descriptions=True (deploy.py --descriptions).
     desc = os.path.join(REPO, "Mod", "Mods", "BG3Access", "Descriptions")
-    if os.path.isdir(desc):
-        shutil.copytree(desc, os.path.join(dst, "Descriptions"))
+    loose_desc = os.path.join(dst, "Descriptions")
+    if os.path.isdir(desc) and (descriptions or not os.path.isdir(loose_desc)):
+        if os.path.exists(loose_desc):
+            shutil.rmtree(loose_desc)
+        shutil.copytree(desc, loose_desc)
 
 
 def check_strings():
@@ -144,7 +149,7 @@ def main():
         build_native()
     pak = pack_mod()
     copy(pak, os.path.join(MODS, "BG3Access.pak"))
-    sync_loose()
+    sync_loose("--descriptions" in sys.argv)
     if not lua_only:
         deploy_native()
         deploy_se()

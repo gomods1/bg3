@@ -25,6 +25,10 @@ Channels.Places = Ext.Net.CreateChannel(ModuleUUID, "BG3Access_Places")
 -- "enemy" / "ally" / "neutral" } (Server/Queries: Osiris IsEnemy / IsAlly)
 Channels.Relations = Ext.Net.CreateChannel(ModuleUUID, "BG3Access_Relations")
 
+-- A character's details: request { uuid } -> reply Game/CharacterInfo.ReadEntity of the server's
+-- entity (the client keeps far characters as visuals only).
+Channels.CharacterInfo = Ext.Net.CreateChannel(ModuleUUID, "BG3Access_CharacterInfo")
+
 -- Who sees a character: request { uuids, target = uuid } -> reply { [uuid] = { sees = bool,
 -- spotsSneakers = bool } } (Server/Queries: Osiris CanSee(uuid, target), CanSpotSneakers(uuid))
 Channels.Watchers = Ext.Net.CreateChannel(ModuleUUID, "BG3Access_Watchers")

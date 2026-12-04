@@ -61,16 +61,23 @@ end
 -- travelled to with any DC's GoToWaypoint(waypoint) (verified 2026-09-24: left camp for the chapel
 -- entrance). { { name } } in the game's order.
 local function waypoints()
-    local out = {}
+    local out, regions = {}, {}
     for _, region in ipairs(Vm.List(Player.Current(), "Waypoints")) do
-        for _, w in ipairs(Vm.List(region, "WaypointList")) do out[#out + 1] = w end
+        -- RegionName: a handle, or already the text (not verified which).
+        local name = Vm.Text(region, "RegionName") or tostring(Vm.Get(region, "RegionName") or "")
+        for _, w in ipairs(Vm.List(region, "WaypointList")) do
+            out[#out + 1] = w
+            regions[#out] = name ~= "" and name or nil
+        end
     end
-    return out
+    return out, regions
 end
 
+-- { { name, region? } } in the game's order.
 function Map.Waypoints()
     local out = {}
-    for i, w in ipairs(waypoints()) do out[i] = { name = Vm.Text(w, "Name") or "?" } end
+    local list, regions = waypoints()
+    for i, w in ipairs(list) do out[i] = { name = Vm.Text(w, "Name") or "?", region = regions[i] } end
     return out
 end
 

@@ -98,6 +98,10 @@ local function readResistances(e, out)
     end
 end
 
+-- Slots the world does not see: the camp outfit and underwear (Tav's "Homely Clothes" and
+-- "Tasteful Boots" next to the armour and boots worn).
+local HIDDEN_SLOTS = { VanityBody = true, VanityBoots = true, Underwear = true }
+
 -- The worn and held items of the character: { { name, slot, uuid } }.
 local function readGear(e, uuid)
     local out = {}
@@ -106,10 +110,11 @@ local function readGear(e, uuid)
             local item = get(function() return it.Item end)
             local owner = item and get(function() return item.Wielding.Owner end)
             local ownerUuid = owner and get(function() return owner.Uuid.EntityUuid end)
-            if ownerUuid == uuid then
+            local slot = tostring(item and get(function() return item.Equipable.Slot end) or "")
+            if ownerUuid == uuid and not HIDDEN_SLOTS[slot] then
                 out[#out + 1] = {
                     name = get(function() return tr(item.DisplayName.NameKey.Handle.Handle) end) or "?",
-                    slot = tostring(get(function() return item.Equipable.Slot end) or ""),
+                    slot = slot,
                     uuid = get(function() return item.Uuid.EntityUuid end),
                 }
             end
@@ -122,10 +127,9 @@ end
 --   classes = { { name, subclass, level } }, hp, maxHp, tempHp, ac,
 --   abilities = { { id, name, value, modifier } }, darkvision (m), weight (kg), dead,
 --   statuses = { name }, passives = { name }, resistances = { { kind, damage } }, gear = { item } }
--- or nil for something that is not a character.
-function CharacterInfo.Read(uuid)
-    if not Entities.IsCharacter(uuid) then return nil end
-    local e = Entities.Get(uuid)
+-- Read from entity e (client or server: the same eoc components; the server answers for characters
+-- the client holds only as visuals, Server/Queries CharacterInfo).
+function CharacterInfo.ReadEntity(e, uuid)
     if not e then return nil end
     local out = {
         uuid = uuid,
@@ -136,7 +140,9 @@ function CharacterInfo.Read(uuid)
         maxHp = get(function() return e.Health.MaxHp end),
         tempHp = get(function() return e.Health.TemporaryHp end),
         ac = get(function() return e.Resistances.AC end),
-        darkvision = get(function() return e.Sight.DarkvisionRange end),
+        -- SightData: the character's darkvision (12 m for an elf and a goblin); Sight's own
+        -- DarkvisionRange read 2 for Tav while hiding.
+        darkvision = get(function() return e.SightData.DarkvisionRange end),
         dead = Entities.IsDead(uuid),
         classes = {}, abilities = {}, statuses = {}, passives = {}, resistances = {},
     }
@@ -189,6 +195,20 @@ function CharacterInfo.Read(uuid)
     readResistances(e, out)
     out.gear = readGear(e, uuid)
     return out
+end
+
+-- Whether the client holds character uuid with its stats: far away it keeps only the visuals
+-- (Grat 41 m off: 17 components, no Race, Health or Stats; 2026-12-04).
+function CharacterInfo.Loaded(uuid)
+    local e = Entities.IsCharacter(uuid) and Entities.Get(uuid)
+    return e and get(function() return e.Health ~= nil and e.Race ~= nil end) or false
+end
+
+-- The client's reading (CharacterInfo.ReadEntity), or nil for something that is not a character
+-- or a character the client does not hold in full.
+function CharacterInfo.Read(uuid)
+    if not CharacterInfo.Loaded(uuid) then return nil end
+    return CharacterInfo.ReadEntity(Entities.Get(uuid), uuid)
 end
 
 return CharacterInfo

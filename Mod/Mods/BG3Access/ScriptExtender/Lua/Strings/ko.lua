@@ -589,6 +589,8 @@ return {
     char_vulnerable_nonmagical = "비마법 {damage} 취약",
     char_ability = "{name} {value}",
     char_features = "특성: {list}",
+    char_dead = "사망",
+    char_resistances = "피해: {list}",
     char_darkvision = "암시야 {n}미터",
     char_weight = "무게 {n}킬로그램",
     char_weight_one = "무게 {n}킬로그램",

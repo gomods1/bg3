@@ -39,14 +39,14 @@ function CharacterWords.Details(info, relation, extra)
     add(Strings.List(what))
 
     local state = {}
-    if relation and RELATIONS[relation] then state[1] = L(RELATIONS[relation]) end
     if info.dead then
-        state[#state + 1] = L("state_dead")
+        state[#state + 1] = L("char_dead")
     elseif info.hp and info.maxHp then
         state[#state + 1] = L("hp", { value = info.hp, max = info.maxHp })
         if info.tempHp and info.tempHp > 0 then state[#state + 1] = L("char_temp_hp", { n = info.tempHp }) end
     end
     if info.ac and info.ac > 0 then state[#state + 1] = L("char_ac", { n = info.ac }) end
+    if relation and RELATIONS[relation] then state[#state + 1] = L(RELATIONS[relation]) end
     add(Strings.List(state))
     add(extra)
     if info.statuses and #info.statuses > 0 then add(L("char_conditions", { list = Strings.List(info.statuses) })) end
@@ -57,18 +57,16 @@ function CharacterWords.Details(info, relation, extra)
 
     local res = {}
     for _, r in ipairs(info.resistances or {}) do res[#res + 1] = L("char_" .. r.kind, { damage = r.damage }) end
-    if #res > 0 then add(Strings.List(res)) end
+    if #res > 0 then add(L("char_resistances", { list = Strings.List(res) })) end
 
     local ab = {}
     for _, a in ipairs(info.abilities or {}) do ab[#ab + 1] = L("char_ability", { name = a.name, value = a.value }) end
     if #ab > 0 then add(Strings.List(ab)) end
 
     if info.passives and #info.passives > 0 then add(L("char_features", { list = Strings.List(info.passives) })) end
-    local senses = {
-        info.darkvision and info.darkvision > 0 and L("char_darkvision", { n = math.floor(info.darkvision + 0.5) }),
-        info.weight and L("char_weight", { n = info.weight }),
-    }
-    add(Strings.List(senses))
+    -- 2 m is everyone's base sight in the dark (Gale, a human, read 2): only more is darkvision.
+    if info.darkvision and info.darkvision > 2 then add(L("char_darkvision", { n = math.floor(info.darkvision + 0.5) })) end
+    if info.weight then add(L("char_weight", { n = info.weight })) end
     if info.race and info.raceDescription then
         add(L("label_value", { label = info.race, value = info.raceDescription }))
     end

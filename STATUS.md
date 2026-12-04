@@ -7,6 +7,32 @@ confirmed or not).
 **Session 10 (visual descriptions) is the newest; the gameplay thread still continues from "Next
 session: start here (written 2026-09-26, end of session 9)" in the Session 9 section.**
 
+## 2026-12-04 (late night): Ctrl+D details everywhere (user: "details rarely says anything")
+
+Ctrl+D said "No details" for characters in every list, for places and markers, on the HUD and in
+the actions list. Now one module (Exploration/Details) answers in all of them, verified in game
+at the goblin camp:
+- **Characters** (Game/CharacterInfo + Screens/CharacterWords): name and title ("Sharp-Eye
+  Raagg, Novice of the Absolute"), race, sex, creature type, size, class or level, HP, AC,
+  relation, conditions, worn and held gear, resistances/immunities/vulnerabilities, abilities,
+  features, darkvision, weight, the race's description. Party members add resources,
+  background and approval ("Approval toward Tav: 14..."). Far characters (the client keeps only
+  their visuals: Grat at 41 m) are read on the server (channel CharacterInfo).
+- **Things**: name, rarity, value, weight, locked, hit points if breakable, fixed in place,
+  weapon/armour numbers, the game's description, a treasure buried under it. A grouped Nearby
+  entry ("and 4 more") says where the others are.
+- **Spots** (markers, visited places): the quest and its objectives for quest markers (each
+  once), the way there (length, ladders, up/down, or no way) for anything 20 m or more away, and
+  what is around it (Exploration/Surroundings, split out of Ctrl+L's DescribePlace).
+- **HUD**: Ctrl+D = the controlled character. **Actions list**: the spell's numbers and text.
+- Also: tests/lua/require_cycles_test.lua (static require graph; it found the cycle this work
+  first made), character_words_test.lua; deploy.sync_loose no longer copies the 56,000
+  description files each time (`deploy.py --descriptions` to refresh them).
+Not tried in game yet: Ctrl+D in combat targeting and the turn order (same code path); an NPC
+with resistances (the wording is tested offline only); waypoints (act 1 has no region name).
+Committed earlier work on branch `wip/2026-12-04-a11y-audit` (1c088203, not pushed); this
+details work is not committed yet.
+
 ## 2026-12-04 (night): pickpocketing, world menus checked, crimes heard for real
 
 Played in the user's game (QuickSave_103 copied untouched to `saves/105_user_goblin_camp_quicksave`;
