@@ -25,6 +25,10 @@ local Targeting = Ext.Require("Combat/Targeting.lua")
 local Place = Ext.Require("Combat/Place.lua")
 local Hud = Ext.Require("Screens/Hud.lua")
 local Threads = Ext.Require("Core/Threads.lua")
+local Player = Ext.Require("Game/Player.lua")
+local Characters = Ext.Require("Game/Characters.lua")
+local Words = Ext.Require("Combat/Words.lua")
+local Config = Ext.Require("Core/Config.lua")
 
 local L = Strings.Get
 
@@ -39,7 +43,11 @@ local USE_SETTLE_MS = 400 -- an item used at once: the game has cleared or set t
 
 -- open(handler): shows another mod screen in this one's place (the router's OpenModScreen).
 function Actions.New(open, onClose)
-    local self = setmetatable(ListScreen.New("(actions)", L("screen_actions")), Actions)
+    -- Titled with whose actions they are: the player may be controlling another party member
+    -- than they think (Gale out of turn, 2026-12-05).
+    local me = Characters.Snapshot(Player.SelectedCharacter())
+    local title = me and me.name and L("screen_actions_of", { name = me.name }) or L("screen_actions")
+    local self = setmetatable(ListScreen.New("(actions)", title), Actions)
     self.open, self.onClose = open, onClose
     return self
 end
@@ -61,6 +69,11 @@ local function unavailableWords(a)
     local why = Hotbar.Shortfall(a.bar, a.slot)
     if not why then return nil end
     local parts = { L("unavailable") }
+    -- In combat a party member out of turn can use nothing; the game gives no other reason.
+    if Combat.Current() and not Player.IsCurrentTurn() then
+        parts[#parts + 1] = L("unavailable_not_turn")
+        return Strings.List(parts)
+    end
     if why.combat == "only" then parts[#parts + 1] = L("unavailable_combat_only") end
     if why.combat == "never" then parts[#parts + 1] = L("unavailable_outside_combat") end
     for _, status in ipairs(why.statuses) do
@@ -104,23 +117,60 @@ end
 -- The game's hotbars, one section each (NAVIGATION.md: Tab between them).
 local BAR_SECTIONS = { "hotbar_common", "hotbar_class", "hotbar_items", "hotbar_custom" }
 
+-- Whether a can be used now at some slot level (a levelled spell with no slot left at its own
+-- level can still be cast with a higher one).
+local function usable(a)
+    if a.canUse then return true end
+    for _, v in ipairs(a.levels or {}) do
+        if v.canUse then return true end
+    end
+    return false
+end
+
+-- Why nothing can be used now, when the list hides what cannot (config combat.hideUnavailable):
+-- out of turn, action and bonus action spent, or none of the hotbar's actions apply here.
+local function nothingWords(hidden)
+    local me = Characters.Snapshot(Player.SelectedCharacter())
+    local name = me and me.name
+    local why
+    if Combat.Current() and not Player.IsCurrentTurn() then
+        why = Words.NotTheirTurn(name, Combat.Combatants())
+    elseif Combat.Current() and me then
+        local spent = true
+        for _, r in ipairs(me.resources or {}) do
+            if (r.id == "ActionPoint" or r.id == "BonusActionPoint") and (r.value or 0) > 0 then spent = false end
+        end
+        if spent then why = L("turn_spent", { name = name or "?" }) end
+    end
+    return Strings.Sentences({ L("actions_none_usable", { n = hidden }), why, L("actions_show_all_hint") })
+end
+
 function Actions:Build()
     self.levels = self.levels or {}
     local out = {}
+    -- Unusable actions are left out by default: a list of 24 where 20 read "unavailable" hid the
+    -- four that mattered (user request, 2026-12-05).
+    local hide = Config.Get("combat.hideUnavailable")
+    local hidden = 0
     for _, a in ipairs(Hotbar.Actions()) do
-        local item = Controls.Item({
-            kind = "button",
-            describe = function() return self:Describe(a) end,
-            -- Ctrl+D: the spell's (or the item's spell's) numbers and description.
-            details = function()
-                return Strings.Sentences({ not a.canUse and unavailableWords(a) or nil, a.id and SpellWords.Details(a.id) or nil })
-            end,
-            activate = function() self:Use(a) end,
-            change = a.levels and function(delta) self:ChangeLevel(a, delta) end or nil,
-        })
-        item.section = L(BAR_SECTIONS[a.barOrder] or "hotbar_custom")
-        out[#out + 1] = item
+        if hide and not usable(a) then
+            hidden = hidden + 1
+        else
+            local item = Controls.Item({
+                kind = "button",
+                describe = function() return self:Describe(a) end,
+                -- Ctrl+D: the spell's (or the item's spell's) numbers and description.
+                details = function()
+                    return Strings.Sentences({ not a.canUse and unavailableWords(a) or nil, a.id and SpellWords.Details(a.id) or nil })
+                end,
+                activate = function() self:Use(a) end,
+                change = a.levels and function(delta) self:ChangeLevel(a, delta) end or nil,
+            })
+            item.section = L(BAR_SECTIONS[a.barOrder] or "hotbar_custom")
+            out[#out + 1] = item
+        end
     end
+    if #out == 0 and hidden > 0 then out[1] = Controls.Text(nothingWords(hidden)) end
     return out
 end
 
@@ -191,6 +241,7 @@ end
 function Actions:Help()
     local lines = ListScreen.Help(self)
     lines[#lines + 1] = L("help_actions_levels")
+    if Config.Get("combat.hideUnavailable") then lines[#lines + 1] = L("actions_show_all_hint") end
     return lines
 end
 

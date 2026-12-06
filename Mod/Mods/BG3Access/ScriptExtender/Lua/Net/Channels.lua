@@ -33,6 +33,13 @@ Channels.CharacterInfo = Ext.Net.CreateChannel(ModuleUUID, "BG3Access_CharacterI
 -- spotsSneakers = bool } } (Server/Queries: Osiris CanSee(uuid, target), CanSpotSneakers(uuid))
 Channels.Watchers = Ext.Net.CreateChannel(ModuleUUID, "BG3Access_Watchers")
 
+-- Line of sight for the terrain scanner (Combat/Scanner): request { points = { {x,y,z}, ... },
+-- height = the walker's height, watchers = { uuid, ... } } -> reply { seen = { { watcher index,
+-- ... } per point }, roof = { bool per point } }: who would see a character standing at each
+-- point (Game/Terrain rays, run on the server; the eye is the top of each watcher's bound), and
+-- whether something stands overhead.
+Channels.Sightlines = Ext.Net.CreateChannel(ModuleUUID, "BG3Access_Sightlines")
+
 -- The player's marks (Server/Marks): request { op = "list" | "add" (name, position) | "remove"
 -- (id), character = uuid } -> reply { marks = { { id, name, position } } } on its level
 Channels.Marks = Ext.Net.CreateChannel(ModuleUUID, "BG3Access_Marks")

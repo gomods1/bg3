@@ -45,6 +45,25 @@ local function poll()
     end
 end
 
+-- Names of the party members lying downed now (DownedInfo.Active).
+function Vitals.Downed()
+    local out = {}
+    for _, c in ipairs(Vm.List(Player.Current(), "AssignedCharacters")) do
+        local d = Vm.Get(c, "DownedInfo")
+        if d and Vm.Get(d, "Active") == true then out[#out + 1] = Vm.Text(c, "Name") or "?" end
+    end
+    return out
+end
+
+-- Why the game refuses camp and fast travel when a member is down (it says only "No puedes hacer un
+-- viaje rápido en este momento"; a sighted player sees the grey portrait; Shadowheart downed in
+-- the chapel ruins blocked the long rest until Tav used Help on her, 2026-12-06), or nil.
+function Vitals.TravelBlock()
+    local down = Vitals.Downed()
+    if #down == 0 then return nil end
+    return L("vitals_blocks_travel", { names = Strings.List(down), n = #down })
+end
+
 function Vitals.Start()
     Poll.Every("vitals", POLL_MS, poll)
 end

@@ -5,6 +5,7 @@ local Speech = Ext.Require("Core/Speech.lua")
 local Strings = Ext.Require("Core/Strings.lua")
 local ListScreen = Ext.Require("Screens/ListScreen.lua")
 local Controls = Ext.Require("Screens/Controls.lua")
+local Vitals = Ext.Require("Combat/Vitals.lua")
 
 local L = Strings.Get
 
@@ -22,6 +23,13 @@ function Waypoints:Build()
         local button = Controls.Button({
             label = w.name,
             activate = function(done)
+                -- A downed member keeps the party from travelling: say who (Combat/Vitals).
+                local blocked = Vitals.TravelBlock()
+                if blocked then
+                    Speech.Say(blocked, { interrupt = true })
+                    done(true)
+                    return
+                end
                 if Map.GoToWaypoint(i) then
                     Speech.Say(L("travelling_to", { name = w.name }), { interrupt = true })
                     if self.onClose then self.onClose() end

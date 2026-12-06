@@ -7,6 +7,77 @@ confirmed or not).
 **Session 10 (visual descriptions) is the newest; the gameplay thread still continues from "Next
 session: start here (written 2026-09-26, end of session 9)" in the Session 9 section.**
 
+## 2026-12-06 (later): story push from save 103 toward act 2 (test branch, saves 108-109)
+
+Played by keyboard through the mod from the chapel ruins: Help on downed Shadowheart, partial
+long rest (no supplies), waypoint to the Blighted Village, the village well (Investigation check
+failed: a wishing well, not a way down), the windmill scene (Fezzerk scared off as a True Soul,
+brake lever pulled, Barcus Wroot freed and talked to, +165 XP), Raphael's House of Hope.
+Fixed on the way:
+- **Downed member blocks camp and travel**: the game only said "No puedes hacer un viaje rápido";
+  the long rest and waypoint commands now say who is down and that Help or a heal gets them up
+  (Combat/Vitals.TravelBlock). Verified: the rest worked once Shadowheart was helped up.
+- **Scene descriptions named absent companions** ("Wyll lo fulmina con la mirada" in Raphael's
+  house; Wyll never recruited): clauses naming an origin companion not within 40 m are left out
+  (Describe/Presence, Game/Origins; tests/lua/presence_test.lua). Verified live.
+- Harness: `tools/pick.py "<text>" [wait-for] [timeout]` (choose a list entry by text + Enter),
+  `tools/console/options.lua` (the open list), `region_dir.lua`, `los_to.lua`.
+Found, not fixed:
+- **No way to head for a place with no marker** (the main quest "Encuentra una forma de llegar a
+  las Torres de Alzaluna" has none). Story sub-regions are known (DB_Subregion: "Paso de montaña"
+  148 m NW of the windmill), but from the plateau north of the windmill the engine finds no route
+  toward it, nor toward Waukeen's Rest or the Risen Road (NearestReachable ended within 14 m of
+  the party); Explore's routes reach 30 m at most; the "Pasaje" 43 m W, 13 m down: "no se ha
+  encontrado camino". A sighted player follows roads on the map. Needs design: longer Explore
+  routes, roads, or region names as destinations once discovered.
+- **Slow approach**: 85 s from Enter on Barcus (11 m) to his dialogue ("Buscando..." phase);
+  the brake lever, 24 m: ~60 s.
+- Barcus was missing from Nearby while the sail turned; listed once the windmill stopped.
+
+## 2026-12-06: terrain scanner and cover map in fights (user: "un mapa de coberturas o un escáner del terreno en vez de una ayuda")
+
+Facts, never advice (Combat/TerrainFacts, Combat/Scanner, Game/Terrain; server channel
+Sightlines), verified at the goblin camp fight (Gale, Tav vs Stimk, Teghun, a tracker, Booyahg):
+- **Mod menu > Combate > "Escanear el terreno"**: the places the controlled character can walk to
+  this turn, by section: Aquí; Fuera de la vista de todos; Fuera del alcance cuerpo a cuerpo;
+  Terreno elevado; Menos expuestos ("Ninguno a tu alcance este turno" when empty). Each: distance,
+  direction, height, "Lo ven 2 de 4: Stimk, Teghun", "Llegan cuerpo a cuerpo: ...", high/low
+  ground, attack of opportunity on leaving, "bajo techo", cost from the game's own route. Enter =
+  the move cursor there (game preview), Enter again walks. 130 places in ~280 ms, spread over
+  frames.
+- **Move cursor in a fight** (config `combat.cursorTerrain`, default on): after the game's preview
+  each point adds who sees it, who reaches it in melee, high/low ground: a cover map to explore
+  with the arrows.
+- What the game gives (researched): high ground = ExtraData HighGroundThreshold 2.3 m, +2/-2 to
+  attack rolls; no cover bonus (obstacles block shots); line of sight = physics ray between AI-bound
+  tops (260/272 pairs agree with Osiris HasLineOfSight; the rest beyond 24 m, sight range); rays
+  only on the server (the client UI thread races physics). Enemies' movement from ActionResources.
+  Darkness only per character (Darkness.Obscurity), not per point: not used yet. The path request
+  has a hidden `CoverManager` (AI cover): unexplored.
+- Fixed in Place: hidden ground ("el suelo ahí no se ve") was dropped when the cursor opened and the
+  preview of whatever was under the cursor (a balustrade above an arcade: "4 m" for an 8.5 m walk)
+  was read as the target's; Enter there would have walked onto the balustrade. Now said, Enter
+  refuses, and on opening/confirming the camera turns toward the point, then tries the tactical
+  view (put back on close). Paths.Find got `closeEnough` (the engine stops routes 0.5-3.5 m short).
+- Open: points behind scenery stay unreachable for the cursor (the tactical view left this one at
+  the screen's top edge: needs a camera pan); light and darkness; reach weapons (1.5 m for all).
+
+## 2026-12-05: whose turn, whom you control, what is left (user: "not sure what I'm supposed to do")
+
+Goblin camp fight (Tav's sneak attack on Teghun): the log said "Turno: Corazón Sombrío, Tav" and
+then every action read "no disponible" while the player controlled Gale out of turn, and Tav's
+action was already spent by the opening attack. Now (Combat/Tracker, Words, Actions, Place,
+TurnOrder), verified live except where PLAYTEST.md 3.5 says code only:
+- Party turn: "Tu turno: A, B, a la vez. Controlas a B." + status; a one-time hint that each ends
+  their own turn with Space and F1-F4 / party list switch.
+- Once per character and turn, when action and bonus action are both spent: movement left, who
+  else in the party still has something, "Espacio termina el turno de X".
+- Switching to a party member out of turn: "No es el turno de Gale, sino de ..."; the actions list
+  ("Acciones de <name>") and the Move cursor give the same reason.
+- **Actions list hides what cannot be used now** (user request; config `combat.hideUnavailable`,
+  default true; mod menu Combat toggle `showUnavailable`); an empty list says why.
+- Turn order list starts at those acting now, marks "controlado" and "siguiente".
+
 ## 2026-12-04 (late night): Ctrl+D details everywhere (user: "details rarely says anything")
 
 Ctrl+D said "No details" for characters in every list, for places and markers, on the HUD and in

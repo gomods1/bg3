@@ -42,7 +42,9 @@ end
 -- Route from an entity (uuid) to a point (snapped to walkable ground): { found = bool,
 -- points = { {x,y,z}, ... }, flags = { n, ... }, portals = { index of checkpoints that go through
 -- a portal }, portalInfo = { [index] = { uuid, ladder = bool } } } or nil when no request was
--- possible. options.ignoreDoors: through closed doors too.
+-- possible. options.ignoreDoors: through closed doors too. options.closeEnough: how near the point
+-- the route may stop (meters; the engine's default lets it stop 0.5-3.5 m short: routes ended
+-- 1.06 m short of open ground, 2026-12-06); 0 = on the point.
 function Paths.Find(fromUuid, to, options)
     local source = Entities.Get(fromUuid)
     if not source then return nil end
@@ -54,6 +56,10 @@ function Paths.Find(fromUuid, to, options)
         path.CanUsePortals = true
         path.SearchHorizon = SEARCH_HORIZON
         if options and options.ignoreDoors then path.CheckLockedDoors = false end
+        if options and options.closeEnough then
+            path.CloseEnoughMin = 0
+            path.CloseEnoughMax = options.closeEnough
+        end
     end)
     local result = { found = false, points = {}, flags = {}, portals = {}, portalInfo = {} }
     local okFind, found = pcall(Ext.Level.FindPath, path)

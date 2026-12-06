@@ -466,6 +466,27 @@ Note: printing these logs through Python in Git Bash needs `sys.stdout.reconfigu
 - The engine's pathfinder plans ladders and teleport portals, not free jumps (no non-ladder
   portal on any route within 70 m of El Hueco): a gap it cannot route is "no way found".
 
+## Terrain, sight and reach (verified 2026-12-06, goblin camp)
+
+- **Line of sight**: `Ext.Level.RaycastClosest(from, to, 5, 0x10|0x800|0x400|0xF,
+  0x200|0x20000|0x400000|0x800000, 0)` between the tops of two characters' AI bounds
+  (`Bound.Bound.AIBounds[*].ActualHeight`: 2.0 humans and hobgoblins, 1.5 goblins, 3.7 an ogre)
+  agreed with Osiris `HasLineOfSight` on 260 of 272 pairs; the 12 others were 24 m+ apart (sight
+  range). Fixed 1.5/1.2 m eyes: 249 (a 1.5 m wall the game sees over). `Distance` of a hit is a
+  fraction of the ray. **Run rays on the server** (Server/Queries, channel Sightlines): the
+  client's dev channel and timers run on the UI thread, which SE v33 runs in parallel with the
+  game (whether physics is safe there was not tested; the server tick is). `RaycastAll` returns
+  Distances/Positions/PhysicsGroup arrays.
+- **High ground** (ExtraData): HighGroundThreshold 2.3 m, HighGroundAttackRollBonus +2,
+  LowGroundAttackRollPenalty -2. No cover bonus exists; the path request has a hidden CoverManager.
+- Enemies' full movement: `ActionResources.Resources["d6b2369d-84f0-4ca4-a3a7-62d2d192a185"]`
+  MaxAmount (the turn order VM reads 0 for enemies).
+- **Engine routes stop short**: CloseEnoughMin/Max default 0.5/3.5 m (a route ended 1.06 m before
+  open ground); `Paths.Find(..., { closeEnough = n })`. WorldClimbType/DropType/StepHeight changed
+  nothing on a 1 m step. The 1 m grid flood (SafeRoute.Flood) walks 12-13 m where the engine walks
+  9.3 m (gaps between crates and tents): use it only to propose places.
+- Darkness: `Darkness.Obscurity` per character only (Tav 2); no per-point light found yet.
+
 ## HUD facts (verified 2026-09-24, session 3)
 
 - Story timer: `PlayerCharacterProperties.StoryTimer` (Description handle, TotalTime/CurrentTime in

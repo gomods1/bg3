@@ -28,6 +28,10 @@ local Hud = Ext.Require("Screens/Hud.lua")
 local Paths = Ext.Require("Game/Paths.lua")
 local TravelClicks = Ext.Require("Exploration/TravelClicks.lua")
 local Threads = Ext.Require("Core/Threads.lua")
+local Player = Ext.Require("Game/Player.lua")
+local Characters = Ext.Require("Game/Characters.lua")
+local TerrainFacts = Ext.Require("Combat/TerrainFacts.lua")
+local Config = Ext.Require("Core/Config.lua")
 local SurfaceName = TravelClicks.SurfaceName
 
 local L = Strings.Get
@@ -128,17 +132,22 @@ end
 
 -- Puts the game's cursor on the point and lets the preview settle; onDone(ok, reasonKey) on the
 -- same move only (a newer move cancels the older one). The camera turns toward a point off screen,
--- once per move.
-function Place:Aim(onDone)
+-- once per move. thorough (opening and confirming, not every arrow press: a turn takes about a
+-- second): when the ground at the point is hidden (the scanner's place under an arcade showed the
+-- balustrade above it, 2026-12-06), the camera turns toward it, then the game's tactical camera is
+-- tried (put back when the cursor closes), before "the ground there is hidden".
+function Place:Aim(onDone, thorough)
     self.seq = self.seq + 1
     local seq = self.seq
     local turned, refined = false, false
+    local hiddenTurned, hiddenTactical = false, false
     local function go()
         local fx, fy = Activate.SafeProjection(self.point)
         if not fx then
             local me = Entities.Position(self.me)
             if turned or not me then
-                onDone(false, "reason_offscreen")
+                -- After the camera tried for hidden ground, the point is still not to be seen.
+                onDone(false, (hiddenTurned or hiddenTactical) and "place_hidden" or "reason_offscreen")
                 return
             end
             turned = true
@@ -156,6 +165,22 @@ function Place:Aim(onDone)
             end
             local g = Picking.Ground()
             if not g or flatDistance(g, self.point) > SNAP_RADIUS then
+                local me = Entities.Position(self.me)
+                if thorough and not hiddenTurned and me then
+                    hiddenTurned = true
+                    Camera.TurnToward(self.point[1] - me[1], self.point[3] - me[3], function()
+                        if self.seq == seq then go() end
+                    end)
+                    return
+                end
+                if thorough and not hiddenTactical and not self.tactical then
+                    hiddenTactical = true
+                    Camera.SetTactical(true, function(changed)
+                        self.tactical = changed and "mine" or "was"
+                        if self.seq == seq then go() end
+                    end)
+                    return
+                end
                 onDone(true, "place_hidden")
                 return
             end
@@ -173,6 +198,17 @@ function Place:Aim(onDone)
     go()
 end
 
+-- A walk's point in a fight, after the game's preview: who would see the character there, who
+-- reaches it in melee, high or low ground (Combat/TerrainFacts), so the arrows explore the ground
+-- as a cover map (config combat.cursorTerrain). Dropped when the cursor has moved on.
+function Place:SpeakTerrain()
+    if not (self.move and Combat.Current() and Config.Get("combat.cursorTerrain")) then return end
+    local seq = self.seq
+    TerrainFacts.ForPoint(self.point, function(text)
+        if text and self.seq == seq then Speech.Say(text) end
+    end)
+end
+
 function Place:Speak()
     Speech.Say(self:Offset(), { interrupt = true })
     self:Aim(function(ok, reason)
@@ -183,10 +219,19 @@ function Place:Speak()
         local text = self:AtCursor()
         if reason then text = Strings.List({ L(reason), text }) end
         Speech.Say(text)
+        self:SpeakTerrain()
     end)
 end
 
 function Place:Open()
+    -- A party member out of turn cannot move or act: say why instead of "not possible" at every
+    -- point (Gale, 2026-12-05).
+    if Combat.Current() and not Player.IsCurrentTurn() then
+        local me = Characters.Snapshot(Player.SelectedCharacter())
+        Speech.Say(Words.NotTheirTurn(me and me.name, Combat.Combatants()), { interrupt = true })
+        self:Close()
+        return
+    end
     if not self.point then
         Speech.Say(L("not_available_here"), { interrupt = true })
         self:Close()
@@ -205,8 +250,14 @@ function Place:Open()
                 try(i + 1)
                 return
             end
-            Speech.Say(ok and self:AtCursor() or L(reason))
-        end)
+            -- ok with a reason ("the ground there is hidden"): the cursor landed on something else
+            -- (a balustrade above the scanner's place under an arcade, 2026-12-06, previewed as
+            -- "4 meters" for an 8.5 m walk): said first, as Speak does.
+            local text = ok and self:AtCursor() or L(reason)
+            if ok and reason then text = Strings.List({ L(reason), text }) end
+            Speech.Say(text)
+            if ok then self:SpeakTerrain() end
+        end, alternatives[i] == nil) -- the camera works harder for the last point offered
     end
     try(1)
 end
@@ -246,6 +297,12 @@ function Place:Confirm()
             Speech.Say(L("could_not_activate", { label = self.action, reason = L(reason) }), { interrupt = true })
             return
         end
+        -- The cursor is on something else than the point (hidden ground): a click there would act
+        -- on that, not on the place chosen.
+        if reason == "place_hidden" then
+            Speech.Say(L("could_not_activate", { label = self.action, reason = L(reason) }), { interrupt = true })
+            return
+        end
         if not Preview.Read().canExecute then
             Speech.Say(L("target_invalid"), { interrupt = true })
             return
@@ -256,7 +313,7 @@ function Place:Confirm()
             return
         end
         self:Click()
-    end)
+    end, true)
 end
 
 -- Clicks at the aimed point. A click can be lost (the fork's throw, 2026-09-25: the first click
@@ -291,6 +348,8 @@ end
 
 function Place:Close()
     self.seq = self.seq + 1 -- drops pending aims
+    if self.tactical == "mine" then Camera.SetTactical(false, function() end) end
+    self.tactical = nil
     if self.onClose then self.onClose() end
 end
 
@@ -299,7 +358,9 @@ function Place:ReadAll()
 end
 
 function Place:Help()
-    return { L("help_place") }
+    local lines = { L("help_place") }
+    if self.move and Combat.Current() and Config.Get("combat.cursorTerrain") then lines[#lines + 1] = L("help_place_terrain") end
+    return lines
 end
 
 function Place:OnKey(combo)

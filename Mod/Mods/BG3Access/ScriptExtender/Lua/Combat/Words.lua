@@ -17,6 +17,23 @@ function Words.Hp(s)
     return L("hp", { value = n(s.hp), max = n(s.maxHp) })
 end
 
+-- Names of the combatants whose turn it is now (the party acts together: several at once).
+function Words.ActingNames(combatants)
+    local out = {}
+    for _, c in ipairs(combatants) do
+        if c.currentTurn then out[#out + 1] = c.name or "?" end
+    end
+    return out
+end
+
+-- "not Gale's turn but Tav's and Shadowheart's": why a party member out of turn can do nothing
+-- (the actions list read only "unavailable" and a move "not possible" for Gale, 2026-12-05).
+function Words.NotTheirTurn(name, combatants)
+    local acting = Words.ActingNames(combatants)
+    if #acting == 0 then return L("not_their_turn_alone", { name = name or "?" }) end
+    return L("not_their_turn", { name = name or "?", names = Strings.List(acting) })
+end
+
 -- "Furia, 10 turns, Bendición" (the game's status names), or nil when there are none.
 function Words.Statuses(s)
     local parts = {}

@@ -21,6 +21,8 @@ local CombatTracker = Ext.Require("Combat/Tracker.lua")
 local ReactionSettings = Ext.Require("Combat/ReactionSettings.lua")
 local Actions = Ext.Require("Combat/Actions.lua")
 local Place = Ext.Require("Combat/Place.lua")
+local Scanner = Ext.Require("Combat/Scanner.lua")
+local Vitals = Ext.Require("Combat/Vitals.lua")
 local Hotbar = Ext.Require("Game/Hotbar.lua")
 local Hud = Ext.Require("Screens/Hud.lua")
 local Words = Ext.Require("Combat/Words.lua")
@@ -79,6 +81,18 @@ function Setup.Register()
         id = "actions", group = "combat", available = Router.InGame,
         run = function() Router.OpenModScreen(Actions.New(Router.OpenModScreen, Router.CloseModScreen)) end,
     })
+    -- The actions list with or without what cannot be used now (config combat.hideUnavailable).
+    local function unavailableLabel()
+        return Strings.Get(Config.Get("combat.hideUnavailable") and "action_unavailable_hidden" or "action_unavailable_shown")
+    end
+    Commands.Register({
+        id = "showUnavailable", group = "combat", available = Router.InGame,
+        label = unavailableLabel,
+        run = function()
+            Config.Set("combat.hideUnavailable", not Config.Get("combat.hideUnavailable"))
+            Speech.Say(unavailableLabel(), { interrupt = true })
+        end,
+    })
     -- An action the game armed by itself (its keys, an item's "Lanzar") gets the mod's targeting.
     Hud.OnArmed = function(a) Actions.FollowArmed(Router.OpenModScreen, Router.CloseModScreen, a) end
     -- Ctrl+D on the HUD: everything about the controlled character.
@@ -95,6 +109,12 @@ function Setup.Register()
         run = function()
             Router.OpenModScreen(Place.New(Strings.Get("action_move"), Router.CloseModScreen, { title = Strings.Get("screen_move"), move = true }))
         end,
+    })
+    -- Terrain scanner: where enemies would see and reach the character this turn (Combat/Scanner).
+    Commands.Register({
+        id = "scanTerrain", group = "combat",
+        available = function() return Router.InGame() and Combat.Current() ~= nil end,
+        run = function() Scanner.Run(Router.OpenModScreen, Router.CloseModScreen) end,
     })
     Commands.Register({
         id = "levelUp", group = "combat",
@@ -166,6 +186,11 @@ function Setup.Register()
         id = "longRest", group = "exploration",
         available = outOfCombat,
         run = function()
+            local blocked = Vitals.TravelBlock()
+            if blocked then
+                Speech.Say(blocked, { interrupt = true })
+                return
+            end
             if not Camp.LongRest() then Speech.Say(Strings.Get("not_available_here"), { interrupt = true }) end
         end,
     })

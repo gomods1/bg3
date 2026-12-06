@@ -4,10 +4,13 @@
 -- fifteen spike traps around the Risen Road, every one of them also IsInvisible 1 (2026-09-24):
 -- a trap counts as found by the party while it is not invisible.
 local Channels = Ext.Require("Net/Channels.lua")
+local Terrain = Ext.Require("Game/Terrain.lua")
 local Log = Ext.Require("Core/Log.lua")
 local CharacterInfo = Ext.Require("Game/CharacterInfo.lua")
 
 local Queries = {}
+
+local ROOF_HEIGHT = 12
 
 local function flag(fn, ...)
     local ok, v = pcall(fn, ...)
@@ -74,6 +77,28 @@ function Queries.Start()
     Channels.CharacterInfo:SetRequestHandler(function(data)
         local ok, info = pcall(CharacterInfo.ReadEntity, Ext.Entity.Get(data.uuid), data.uuid)
         return ok and info or {}
+    end)
+    Channels.Sightlines:SetRequestHandler(function(data)
+        local eyes = {}
+        for i, uuid in ipairs(data.watchers or {}) do
+            local e = Ext.Entity.Get(uuid)
+            local x, y, z = Osi.GetPosition(uuid)
+            if e and x then eyes[i] = { x, y + Terrain.Height(e), z } end
+        end
+        local seen, roof = {}, {}
+        local h = data.height or 1.8
+        for n, p in ipairs(data.points or {}) do
+            local list = {}
+            local top = { p[1], p[2] + h, p[3] }
+            for i = 1, #(data.watchers or {}) do
+                if eyes[i] and Terrain.Clear(eyes[i], top) then list[#list + 1] = i end
+            end
+            seen[n] = list
+            -- Something overhead within ROOF_HEIGHT (an arcade, a tent): the camera may not show
+            -- the ground there, so the mod's move cursor may not reach it.
+            roof[n] = not Terrain.Clear({ p[1], p[2] + 0.5, p[3] }, { p[1], p[2] + ROOF_HEIGHT, p[3] })
+        end
+        return { seen = seen, roof = roof }
     end)
     Log.Info("server queries registered")
 end

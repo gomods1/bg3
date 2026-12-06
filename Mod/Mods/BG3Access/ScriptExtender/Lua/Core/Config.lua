@@ -54,10 +54,18 @@ local DEFAULTS = {
         describePlace = "CTRL+L",
         describeAgain = "",
         describe = "",
+        showUnavailable = "",
+        scanTerrain = "",
     },
     combat = {
         -- Space in combat asks again while an action or bonus action is left.
         confirmEndTurn = true,
+        -- The actions list leaves out what cannot be used now (spent action, out of turn, combat
+        -- only...); the mod menu's toggle shows everything again.
+        hideUnavailable = true,
+        -- The move cursor in a fight also says who would see the character at its point, who
+        -- reaches it in melee and high or low ground (Combat/TerrainFacts).
+        cursorTerrain = true,
         -- How the combat log is spoken: "grouped" (one line per actor's turn, results by target;
         -- the party's own actions at once) or "full" (every line of the game's log).
         log = "grouped",

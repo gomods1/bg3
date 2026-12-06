@@ -237,6 +237,49 @@ local function plan(uuid, target)
     return route
 end
 
+-- Every grid cell a character at origin can walk to within maxMeters, with the walk's length on
+-- the 1 m grid (8 neighbours: up to ~8% longer than the game's own any-angle path; the game's
+-- preview gives the exact cost). danger: Paths.DangerTest(uuid) or nil; dangerous cells are kept
+-- (the game walks through them) and marked. Returns { { x, y, z, cost, danger = bool }, ... }
+-- with the origin's cell first. The terrain scanner (Combat/Scanner) takes its candidate places
+-- from it; 1 m cells miss narrow gaps, so lengths there come from the engine's routes.
+function SafeRoute.Flood(origin, maxMeters, danger)
+    local grid = newGrid(danger or function() return nil end)
+    local function key(ix, iz, h) return ((ix + 50000) * 100000 + (iz + 50000)) * 4096 + math.floor(h * 2 + 0.5) % 4096 end
+    local sx, sz = math.floor(origin[1] / CELL + 0.5), math.floor(origin[3] / CELL + 0.5)
+    local first = grid.at(sx, sz, origin[2])
+    local sh = first and first.h or origin[2]
+    local start = { ix = sx, iz = sz, h = sh, f = 0 }
+    local heap, best, out = { start }, { [key(sx, sz, sh)] = 0 }, {}
+    local done = {}
+    while #heap > 0 do
+        local n = pop(heap)
+        local k = key(n.ix, n.iz, n.h)
+        if not done[k] and n.f <= best[k] then
+            done[k] = true
+            local t = grid.at(n.ix, n.iz, n.h)
+            out[#out + 1] = { n.ix * CELL, n.h, n.iz * CELL, cost = n.f, danger = t and t.danger or false }
+            if #out > MAX_EXPANDED then break end
+            for _, d in ipairs(NEIGHBOURS) do
+                local ix, iz = n.ix + d[1], n.iz + d[2]
+                local c = grid.at(ix, iz, n.h)
+                local diagonalOk = d[3] == 1 or (
+                    (grid.at(n.ix + d[1], n.iz, n.h) or { blocked = true }).blocked == false
+                    and (grid.at(n.ix, n.iz + d[2], n.h) or { blocked = true }).blocked == false)
+                if c and not c.blocked and diagonalOk then
+                    local g = n.f + d[3] * CELL
+                    local nk = key(ix, iz, c.h)
+                    if g <= maxMeters and (not best[nk] or g < best[nk]) then
+                        best[nk] = g
+                        push(heap, { ix = ix, iz = iz, h = c.h, f = g })
+                    end
+                end
+            end
+        end
+    end
+    return out
+end
+
 -- Paths.Find(uuid, target), with every dangerous stretch (before the first portal) replaced by a
 -- way round it on the grid, when there is one. Same shape as Paths.Find's result, plus
 -- aroundDanger = true when a way round was used; a stretch with no way round stays in (the
