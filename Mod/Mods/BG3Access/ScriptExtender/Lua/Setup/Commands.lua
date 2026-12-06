@@ -204,7 +204,7 @@ function Setup.Register()
     Commands.Register({
         id = "explore", group = "exploration",
         available = outOfCombat,
-        run = function() Router.OpenModScreen(Explore.New(Router.CloseModScreen)) end,
+        run = function() Router.OpenModScreen(Explore.New(Router.CloseModScreen, Router.OpenModScreen)) end,
     })
     Commands.Register({
         id = "places", group = "exploration",

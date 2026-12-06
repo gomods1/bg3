@@ -7,6 +7,46 @@ confirmed or not).
 **Session 10 (visual descriptions) is the newest; the gameplay thread still continues from "Next
 session: start here (written 2026-09-26, end of session 9)" in the Session 9 section.**
 
+## Next session: start here (written 2026-12-06, story push toward act 2)
+
+User's direction (2026-12-06): push through the rest of the story, fixing what blocks a blind
+player on the way, zone by zone, and write things down for the next sessions. The user plays
+their own game (QuickSave_105, goblin camp) in parallel and reports problems: don't touch it.
+**Where the test game is**: save `111_mountain_pass_reached` (test branch from 103: Tav barbarian,
+Gale, Shadowheart, level 3, about half HP after a partial rest with no camp supplies; Barcus freed;
+Raphael met). Just arrived at "Paso de montaña"; a big beast nearby (Gale: "admire it from afar");
+two level-4 gnolls 40 m east of the jump landing on the Risen Road side (save 110).
+Plan, in order:
+1. Mountain Pass -> Rosymorn Monastery -> Githyanki creche, then on to the Shadow-Cursed Lands
+   (act 2). Find camp supplies first (half rests leave the party weak). Save at every new zone.
+2. Act 2 needs **light and darkness** (the shadow curse hurts without light): research per-point
+   light/obscurity (only Darkness.Obscurity per character is known), add it to Explore/Scanner
+   and the move cursor before going far in.
+3. Open problems found this session (below): slow approach to targets ("Buscando...", 60-85 s),
+   characters missing from Nearby while on a moving thing (Barcus on the sail), Explore's 30 m
+   reach (jumps now listed; long routes still cut into 30 m hops).
+4. Ideas not built: discovered sub-region names as destinations (DB_Subregion; only those the
+   map has revealed); a road/route-following hint toward a far bearing.
+Harness for playing: `python tools/pick.py "<entry text>" [wait-for] [timeout]` (PowerShell tool:
+needs the game window), `game.py lua-file tools/console/options.lua` (the open list),
+`lua-server "KEY='MountainPass'" + tools/console/region_dir.lua` (bearing to a story region),
+`tools/reach_regions.py KEY...` (which regions the engine can route to; slow),
+`tools/console/gap.lua` (where two walkable areas come nearest: jump candidates).
+
+## 2026-12-06 (latest): jumps in Explore, Mountain Pass reached
+
+- **Explore lists jumps** (Game/Jumps, Exploration/Explore section "Saltos"): gaps the engine's
+  routes cannot cross onto real ground (>= 80 walkable cells within 12 m) that cannot be walked
+  to, e.g. "Salto de 5 metros hacia el Suroeste, desde 1 metro de aquí, andando no se llega".
+  Enter walks to the edge, arms the game's Jump and opens the place cursor on the landing; Enter
+  there jumps. Search ~0.5 s for 40 m. Why: north of the windmill the village side and the Risen
+  Road (Waukeen's Rest, the Mountain Pass) are joined only by a 5 m gap (found with
+  tools/console/gap.lua; the engine reached neither side's far regions); Tav's Jump crossed it
+  ("posible" at 7.7 m: Projectile_Jump TargetRadius 4.5 plus Strength); companions jumped after
+  him. Verified the list in game; the Enter flow (walk + arm + cursor) is **not yet heard**.
+- Then by Explore directions (NW 37, SW 46, W 30) to "Nuevo lugar en el mapa: Paso de montaña".
+  On the way the buried-treasure notice worked ("Tav ha encontrado algo enterrado ...").
+
 ## 2026-12-06 (later): story push from save 103 toward act 2 (test branch, saves 108-109)
 
 Played by keyboard through the mod from the chapel ruins: Help on downed Shadowheart, partial

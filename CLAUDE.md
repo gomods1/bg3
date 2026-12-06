@@ -486,6 +486,15 @@ Note: printing these logs through Python in Git Bash needs `sys.stdout.reconfigu
   nothing on a 1 m step. The 1 m grid flood (SafeRoute.Flood) walks 12-13 m where the engine walks
   9.3 m (gaps between crates and tents): use it only to propose places.
 - Darkness: `Darkness.Obscurity` per character only (Tav 2); no per-point light found yet.
+- **Jumps** (2026-12-06): Projectile_Jump has TargetRadius 4.5, TargetCeiling 0.8, TargetFloor -1,
+  UseCosts BonusActionPoint:1;Movement:3; Tav (barbarian) jumped 7.7 m ("posible"). Companions
+  following the leader jump after him on their own. The village side north of the windmill and
+  the Risen Road are joined only by a 5 m gap: the engine (client and server, horizon 512000,
+  doors ignored) reaches none of Waukeen's Rest / the Risen Road / the Mountain Pass from the
+  village side (`tools/reach_regions.py`), all of them from the other side. Game/Jumps finds such
+  gaps on the 1 m grid (edge cells, landing within 2-6 m, a hole in between, a real area beyond).
+- Story sub-regions (`DB_Subregion` triggers) give positions of named areas for dev probes
+  (`tools/console/region_dir.lua`); some trigger centres are off the walkable grid (snap first).
 
 ## HUD facts (verified 2026-09-24, session 3)
 

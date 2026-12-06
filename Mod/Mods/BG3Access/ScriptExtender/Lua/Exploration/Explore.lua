@@ -5,6 +5,11 @@
 -- Enter walks there with Travel (verified clicks along the route) and then names what came into
 -- range (the Farther list before and after). Needed because places with no marker cannot be picked
 -- from any list (the grove gate from the chapel, 2026-09-24).
+-- A second section lists jumps (Game/Jumps): gaps the engine's routes cannot cross, onto ground
+-- that cannot be walked to (the Risen Road from north of the windmill, 2026-12-06: a 5 m gap 16 m
+-- from Tav was the only way; nothing said so). Enter walks to the edge (Travel), arms the game's
+-- Jump and opens the place cursor on the landing (Combat/Place), where the game's preview says
+-- whether it is possible; Enter there jumps.
 local Paths = Ext.Require("Game/Paths.lua")
 local Entities = Ext.Require("Game/Entities.lua")
 local Travel = Ext.Require("Exploration/Travel.lua")
@@ -13,6 +18,9 @@ local Speech = Ext.Require("Core/Speech.lua")
 local Strings = Ext.Require("Core/Strings.lua")
 local ListScreen = Ext.Require("Screens/ListScreen.lua")
 local Controls = Ext.Require("Screens/Controls.lua")
+local Jumps = Ext.Require("Game/Jumps.lua")
+local Hotbar = Ext.Require("Game/Hotbar.lua")
+local Place = Ext.Require("Combat/Place.lua")
 
 local L = Strings.Get
 
@@ -34,10 +42,20 @@ local DIRECTIONS = {
     { key = "compass_west", x = -1, z = 0 }, { key = "compass_north_west", x = -1, z = 1 },
 }
 
-function Explore.New(onClose)
+local JUMP_RADIUS = 40 -- meters of walkable ground searched for jumps
+local JUMP_SPELL = "Projectile_Jump"
+
+-- open(screen): shows another mod screen in this one's place (the jump's place cursor).
+function Explore.New(onClose, open)
     local self = setmetatable(ListScreen.New("(explore)", L("screen_explore")), Explore)
-    self.onClose = onClose
+    self.onClose, self.open = onClose, open
     return self
+end
+
+-- The compass word for the ground direction from a to b (eight points; north = +z).
+local function compass(a, b)
+    local deg = math.deg(math.atan(b[1] - a[1], b[3] - a[3])) % 360
+    return L(DIRECTIONS[math.floor((deg + 22.5) / 45) % 8 + 1].key)
 end
 
 -- The farthest walkable point toward direction d: point, route length; or nil.
@@ -164,6 +182,44 @@ function Explore:Walk(d)
     end)
 end
 
+-- "Jump of 5 meters to the north, 16 meters from here, 1 meter lower; walking there: no way."
+function Explore.JumpWords(j)
+    local me = Entities.Position(Entities.Controlled()) or j.takeoff
+    local parts = {
+        L("explore_jump", { n = j.gap, direction = compass(j.takeoff, j.landing) }),
+        L("explore_jump_from", { n = math.floor(Entities.Distance(me, j.takeoff) + 0.5) }),
+    }
+    local dy = math.floor(j.dy + 0.5)
+    if dy >= 1 then parts[#parts + 1] = L("scanner_up", { n = dy }) end
+    if dy <= -1 then parts[#parts + 1] = L("scanner_down", { n = -dy }) end
+    parts[#parts + 1] = j.route and L("explore_jump_walk", { n = math.floor(j.route + 0.5) }) or L("explore_jump_no_walk")
+    return Strings.List(parts)
+end
+
+-- Enter on a jump: walk to the edge, arm the game's Jump, then its place cursor on the landing.
+function Explore:Jump(j)
+    if self.onClose then self.onClose() end
+    Speech.Say(L("explore_jump_going"), { interrupt = true })
+    Travel.GoTo(j.takeoff, function(ok, reason, detail)
+        if not ok then
+            local text = Travel.FailureText(L("explore_jump_edge"), reason, detail)
+            if text then Speech.Say(text) end
+            return
+        end
+        local jump = nil
+        for _, a in ipairs(Hotbar.Actions()) do
+            if a.id == JUMP_SPELL then jump = a end
+        end
+        if not (jump and Hotbar.CanUse(jump.bar, jump.slot) and Hotbar.Use(jump.bar, jump.slot)) then
+            Speech.Say(L("could_not_activate", { label = jump and jump.name or "?", reason = L("reason_unavailable") }))
+            return
+        end
+        if self.open then
+            self.open(Place.New(jump.name, self.onClose, { spell = JUMP_SPELL, start = { j.landing[1], j.landing[2], j.landing[3] } }))
+        end
+    end)
+end
+
 function Explore:Build()
     local out = {}
     for _, d in ipairs(DIRECTIONS) do
@@ -177,6 +233,22 @@ function Explore:Build()
             end,
             activate = function() self:Walk(d) end,
         })
+        out[#out].section = L("explore_section_directions")
+    end
+    local jumps = Jumps.Find(JUMP_RADIUS)
+    for _, j in ipairs(jumps) do
+        local item = Controls.Item({
+            kind = "button",
+            describe = function() return Explore.JumpWords(j) end,
+            activate = function() self:Jump(j) end,
+        })
+        item.section = L("explore_section_jumps")
+        out[#out + 1] = item
+    end
+    if #jumps == 0 then
+        local item = Controls.Text(L("explore_no_jumps"))
+        item.section = L("explore_section_jumps")
+        out[#out + 1] = item
     end
     return out
 end
@@ -184,6 +256,7 @@ end
 function Explore:Help()
     local lines = ListScreen.Help(self)
     lines[#lines + 1] = L("help_explore")
+    lines[#lines + 1] = L("help_explore_jumps")
     return lines
 end
 
